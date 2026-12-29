@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:ui';
 import 'dart:isolate';
 import 'dart:io';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show ExternalLibrary;
 import 'package:intiface_central/bloc/configuration/intiface_configuration_cubit.dart';
 import 'package:intiface_central/bloc/engine/engine_messages.dart';
 import 'package:intiface_central/src/rust/api/runtime.dart';
@@ -481,7 +483,11 @@ class IntifaceEngineTaskHandler extends TaskHandler {
 
   Future<void> _startEngine() async {
     _sendProviderLog("Info", "Trying to start engine in foreground service.");
-    await RustLib.init();
+    await RustLib.init(
+      externalLibrary: (Platform.isIOS || Platform.isMacOS)
+          ? ExternalLibrary.process(iKnowHowToUseIt: true)
+          : null,
+    );
 
     // Due to the way the foregrounding package we're using works, we can't store the options across the foregrounding
     // process boundary. Trying to encode to/decode from JSON also isn't easily possible because EngineOptionsExternal

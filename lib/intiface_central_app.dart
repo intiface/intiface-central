@@ -442,7 +442,12 @@ class IntifaceCentralApp extends StatelessWidget with WindowListener, TrayListen
     // Bring up the FFI now that we have logging available and crash logging set up.
     // initializeApi();
     try {
-      await RustLib.init(externalLibrary: options.rustExternalLibrary);
+      final externalLibrary =
+          options.rustExternalLibrary ??
+          ((Platform.isIOS || Platform.isMacOS)
+              ? ExternalLibrary.process(iKnowHowToUseIt: true)
+              : null);
+      await RustLib.init(externalLibrary: externalLibrary);
     } catch (e) {
       final message = e.toString().toLowerCase();
       if (message.contains('already') && message.contains('initializ')) {
