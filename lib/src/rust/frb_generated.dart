@@ -3354,8 +3354,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   EngineOptionsExternal dco_decode_engine_options_external(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 27)
-      throw Exception('unexpected arr length: expect 27 but see ${arr.length}');
+    if (arr.length != 28)
+      throw Exception('unexpected arr length: expect 28 but see ${arr.length}');
     return EngineOptionsExternal(
       deviceConfigJson: dco_decode_opt_String(arr[0]),
       userDeviceConfigJson: dco_decode_opt_String(arr[1]),
@@ -3366,24 +3366,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       frontendWebsocketPort: dco_decode_opt_box_autoadd_u_16(arr[6]),
       frontendInProcessChannel: dco_decode_bool(arr[7]),
       maxPingTime: dco_decode_u_32(arr[8]),
-      useBluetoothLe: dco_decode_bool(arr[9]),
-      useSerialPort: dco_decode_bool(arr[10]),
-      useLovenseDongleSerial: dco_decode_bool(arr[11]),
-      useLovenseDongleHid: dco_decode_bool(arr[12]),
-      useSdlGamepad: dco_decode_bool(arr[13]),
-      useLovenseConnect: dco_decode_bool(arr[14]),
-      useDeviceWebsocketServer: dco_decode_bool(arr[15]),
-      useSimulatedDevices: dco_decode_bool(arr[16]),
-      deviceWebsocketServerPort: dco_decode_opt_box_autoadd_u_16(arr[17]),
-      crashMainThread: dco_decode_bool(arr[18]),
-      crashTaskThread: dco_decode_bool(arr[19]),
-      broadcastServerMdns: dco_decode_bool(arr[20]),
-      mdnsSuffix: dco_decode_opt_String(arr[21]),
-      repeaterMode: dco_decode_bool(arr[22]),
-      repeaterLocalPort: dco_decode_opt_box_autoadd_u_16(arr[23]),
-      repeaterRemoteAddress: dco_decode_opt_String(arr[24]),
-      restApiPort: dco_decode_opt_box_autoadd_u_16(arr[25]),
-      emitOutputObservations: dco_decode_bool(arr[26]),
+      handshakeTimeoutMs: dco_decode_u_32(arr[9]),
+      useBluetoothLe: dco_decode_bool(arr[10]),
+      useSerialPort: dco_decode_bool(arr[11]),
+      useLovenseDongleSerial: dco_decode_bool(arr[12]),
+      useLovenseDongleHid: dco_decode_bool(arr[13]),
+      useSdlGamepad: dco_decode_bool(arr[14]),
+      useLovenseConnect: dco_decode_bool(arr[15]),
+      useDeviceWebsocketServer: dco_decode_bool(arr[16]),
+      useSimulatedDevices: dco_decode_bool(arr[17]),
+      deviceWebsocketServerPort: dco_decode_opt_box_autoadd_u_16(arr[18]),
+      crashMainThread: dco_decode_bool(arr[19]),
+      crashTaskThread: dco_decode_bool(arr[20]),
+      broadcastServerMdns: dco_decode_bool(arr[21]),
+      mdnsSuffix: dco_decode_opt_String(arr[22]),
+      repeaterMode: dco_decode_bool(arr[23]),
+      repeaterLocalPort: dco_decode_opt_box_autoadd_u_16(arr[24]),
+      repeaterRemoteAddress: dco_decode_opt_String(arr[25]),
+      restApiPort: dco_decode_opt_box_autoadd_u_16(arr[26]),
+      emitOutputObservations: dco_decode_bool(arr[27]),
     );
   }
 
@@ -4200,6 +4201,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
     var var_frontendInProcessChannel = sse_decode_bool(deserializer);
     var var_maxPingTime = sse_decode_u_32(deserializer);
+    var var_handshakeTimeoutMs = sse_decode_u_32(deserializer);
     var var_useBluetoothLe = sse_decode_bool(deserializer);
     var var_useSerialPort = sse_decode_bool(deserializer);
     var var_useLovenseDongleSerial = sse_decode_bool(deserializer);
@@ -4230,6 +4232,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       frontendWebsocketPort: var_frontendWebsocketPort,
       frontendInProcessChannel: var_frontendInProcessChannel,
       maxPingTime: var_maxPingTime,
+      handshakeTimeoutMs: var_handshakeTimeoutMs,
       useBluetoothLe: var_useBluetoothLe,
       useSerialPort: var_useSerialPort,
       useLovenseDongleSerial: var_useLovenseDongleSerial,
@@ -5229,6 +5232,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_u_16(self.frontendWebsocketPort, serializer);
     sse_encode_bool(self.frontendInProcessChannel, serializer);
     sse_encode_u_32(self.maxPingTime, serializer);
+    sse_encode_u_32(self.handshakeTimeoutMs, serializer);
     sse_encode_bool(self.useBluetoothLe, serializer);
     sse_encode_bool(self.useSerialPort, serializer);
     sse_encode_bool(self.useLovenseDongleSerial, serializer);

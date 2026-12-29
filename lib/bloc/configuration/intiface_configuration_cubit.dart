@@ -579,6 +579,7 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
           "${websocketServerAllInterfaces ? "0.0.0.0" : "127.0.0.1"}:$websocketServerPort",
       frontendInProcessChannel: isMobile(),
       maxPingTime: serverMaxPingTime,
+      handshakeTimeoutMs: 0,
       useBluetoothLe: useBluetoothLE,
       useSerialPort: isDesktop() ? useSerialPort : false,
       useLovenseDongleSerial: isDesktop() ? useLovenseSerialDongle : false,

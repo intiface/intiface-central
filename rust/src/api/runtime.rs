@@ -437,6 +437,7 @@ pub struct _EngineOptionsExternal {
   pub frontend_websocket_port: Option<u16>,
   pub frontend_in_process_channel: bool,
   pub max_ping_time: u32,
+  pub handshake_timeout_ms: u32,
   pub use_bluetooth_le: bool,
   pub use_serial_port: bool,
   pub use_lovense_dongle_serial: bool,

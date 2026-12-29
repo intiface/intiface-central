@@ -3040,6 +3040,7 @@ const _: fn() = || {
   let _: Option<u16> = EngineOptionsExternal.frontend_websocket_port;
   let _: bool = EngineOptionsExternal.frontend_in_process_channel;
   let _: u32 = EngineOptionsExternal.max_ping_time;
+  let _: u32 = EngineOptionsExternal.handshake_timeout_ms;
   let _: bool = EngineOptionsExternal.use_bluetooth_le;
   let _: bool = EngineOptionsExternal.use_serial_port;
   let _: bool = EngineOptionsExternal.use_lovense_dongle_serial;
@@ -3306,6 +3307,7 @@ impl SseDecode for crate::api::runtime::EngineOptionsExternal {
     let mut var_frontendWebsocketPort = <Option<u16>>::sse_decode(deserializer);
     let mut var_frontendInProcessChannel = <bool>::sse_decode(deserializer);
     let mut var_maxPingTime = <u32>::sse_decode(deserializer);
+    let mut var_handshakeTimeoutMs = <u32>::sse_decode(deserializer);
     let mut var_useBluetoothLe = <bool>::sse_decode(deserializer);
     let mut var_useSerialPort = <bool>::sse_decode(deserializer);
     let mut var_useLovenseDongleSerial = <bool>::sse_decode(deserializer);
@@ -3334,6 +3336,7 @@ impl SseDecode for crate::api::runtime::EngineOptionsExternal {
       frontend_websocket_port: var_frontendWebsocketPort,
       frontend_in_process_channel: var_frontendInProcessChannel,
       max_ping_time: var_maxPingTime,
+      handshake_timeout_ms: var_handshakeTimeoutMs,
       use_bluetooth_le: var_useBluetoothLe,
       use_serial_port: var_useSerialPort,
       use_lovense_dongle_serial: var_useLovenseDongleSerial,
@@ -4112,6 +4115,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::runtime::EngineOpt
         .into_into_dart()
         .into_dart(),
       self.0.max_ping_time.into_into_dart().into_dart(),
+      self.0.handshake_timeout_ms.into_into_dart().into_dart(),
       self.0.use_bluetooth_le.into_into_dart().into_dart(),
       self.0.use_serial_port.into_into_dart().into_dart(),
       self
@@ -4606,6 +4610,7 @@ impl SseEncode for crate::api::runtime::EngineOptionsExternal {
     <Option<u16>>::sse_encode(self.frontend_websocket_port, serializer);
     <bool>::sse_encode(self.frontend_in_process_channel, serializer);
     <u32>::sse_encode(self.max_ping_time, serializer);
+    <u32>::sse_encode(self.handshake_timeout_ms, serializer);
     <bool>::sse_encode(self.use_bluetooth_le, serializer);
     <bool>::sse_encode(self.use_serial_port, serializer);
     <bool>::sse_encode(self.use_lovense_dongle_serial, serializer);

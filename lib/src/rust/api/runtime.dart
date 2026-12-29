@@ -39,6 +39,7 @@ class EngineOptionsExternal {
   final int? frontendWebsocketPort;
   final bool frontendInProcessChannel;
   final int maxPingTime;
+  final int handshakeTimeoutMs;
   final bool useBluetoothLe;
   final bool useSerialPort;
   final bool useLovenseDongleSerial;
@@ -68,6 +69,7 @@ class EngineOptionsExternal {
     this.frontendWebsocketPort,
     required this.frontendInProcessChannel,
     required this.maxPingTime,
+    required this.handshakeTimeoutMs,
     required this.useBluetoothLe,
     required this.useSerialPort,
     required this.useLovenseDongleSerial,
@@ -99,6 +101,7 @@ class EngineOptionsExternal {
       frontendWebsocketPort.hashCode ^
       frontendInProcessChannel.hashCode ^
       maxPingTime.hashCode ^
+      handshakeTimeoutMs.hashCode ^
       useBluetoothLe.hashCode ^
       useSerialPort.hashCode ^
       useLovenseDongleSerial.hashCode ^
@@ -132,6 +135,7 @@ class EngineOptionsExternal {
           frontendWebsocketPort == other.frontendWebsocketPort &&
           frontendInProcessChannel == other.frontendInProcessChannel &&
           maxPingTime == other.maxPingTime &&
+          handshakeTimeoutMs == other.handshakeTimeoutMs &&
           useBluetoothLe == other.useBluetoothLe &&
           useSerialPort == other.useSerialPort &&
           useLovenseDongleSerial == other.useLovenseDongleSerial &&
