@@ -15,9 +15,9 @@ crate-type = ["cdylib", "staticlib"]
 [dependencies]
 flutter_rust_bridge = { version = "=2.13.0", features = ["uuid"] }
 buttplug_core = "12.0.0"
-buttplug_server = "13.0.0"
-buttplug_server_device_config = "13.0.0"
-intiface-engine = "6.0.0"
+buttplug_server = "13.0.1"
+buttplug_server_device_config = "13.0.1"
+intiface-engine = "6.0.1"
 #buttplug_core = { path = "../../buttplug/crates/buttplug_core" }
 #buttplug_server = { path = "../../buttplug/crates/buttplug_server" }
 #buttplug_server_device_config = { path = "../../buttplug/crates/buttplug_server_device_config" }
