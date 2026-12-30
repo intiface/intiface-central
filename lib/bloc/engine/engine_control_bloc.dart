@@ -26,6 +26,8 @@ class EngineServerCreatedState extends EngineControlState {
 
 class EngineStoppedState extends EngineControlState {}
 
+class ClientConnectingState extends EngineControlState {}
+
 class ClientConnectedState extends EngineControlState {
   final String clientName;
   ClientConnectedState(this.clientName);
@@ -184,6 +186,9 @@ class EngineControlBloc extends Bloc<EngineControlEvent, EngineControlState> {
             if (engineMessage.messageVersion != null) {
               logDebug("Got message version return");
               return state;
+            }
+            if (engineMessage.clientConnecting != null) {
+              return ClientConnectingState();
             }
             if (engineMessage.clientConnected != null) {
               return ClientConnectedState(

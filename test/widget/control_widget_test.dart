@@ -56,6 +56,24 @@ void main() {
       expect(find.text('Engine running, waiting for client'), findsOneWidget);
     });
 
+    testWidgets('shows connecting status when client connecting', (
+      tester,
+    ) async {
+      final engineBloc = MockEngineControlBloc();
+      when(() => engineBloc.state).thenReturn(ClientConnectingState());
+      when(() => engineBloc.isRunning).thenReturn(true);
+
+      await pumpApp(
+        tester,
+        child: const ControlWidget(),
+        engineControlBloc: engineBloc,
+      );
+      expect(find.text('Client connecting...'), findsOneWidget);
+      expect(find.byTooltip('Client connecting...'), findsOneWidget);
+      expect(find.byIcon(Icons.ring_volume), findsOneWidget);
+      expect(find.byTooltip('Stop Server'), findsOneWidget);
+    });
+
     testWidgets('shows client name when client connected', (tester) async {
       final engineBloc = MockEngineControlBloc();
       when(() => engineBloc.state).thenReturn(ClientConnectedState('Test App'));

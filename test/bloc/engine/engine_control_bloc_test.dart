@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +57,14 @@ void main() {
   }
 
   group('EngineControlBloc', () {
+    test('ClientConnecting deserializes from EngineMessage JSON', () {
+      final message = EngineMessage.fromJson(
+        jsonDecode('{"ClientConnecting":{}}') as Map<String, dynamic>,
+      );
+
+      expect(message.clientConnecting, isA<ClientConnecting>());
+    });
+
     test('EngineServerCreated deserializes optional service metadata', () {
       final message = EngineMessage.fromJson({
         'EngineServerCreated': {
@@ -171,6 +180,72 @@ void main() {
         await Future.delayed(const Duration(milliseconds: 50));
       },
       expect: () => [isA<EngineStoppedState>()],
+    );
+
+    blocTest<EngineControlBloc, EngineControlState>(
+      'emits ClientConnectingState then ClientConnectedState then ClientDisconnectedState',
+      build: buildBloc,
+      act: (bloc) async {
+        bloc.add(EngineControlEventStart(options: FakeEngineOptionsExternal()));
+        await Future.delayed(const Duration(milliseconds: 50));
+
+        final connectingMsg = EngineMessage()
+          ..clientConnecting = ClientConnecting();
+        streamController.add(EngineOutput(connectingMsg, null));
+        await Future.delayed(const Duration(milliseconds: 50));
+
+        final connectMsg = EngineMessage()
+          ..clientConnected = (ClientConnected()..clientName = 'Test Client');
+        streamController.add(EngineOutput(connectMsg, null));
+        await Future.delayed(const Duration(milliseconds: 50));
+
+        final disconnectMsg = EngineMessage()
+          ..clientDisconnected = ClientDisconnected();
+        streamController.add(EngineOutput(disconnectMsg, null));
+        await Future.delayed(const Duration(milliseconds: 50));
+
+        await streamController.close();
+        await Future.delayed(const Duration(milliseconds: 50));
+      },
+      expect: () => [
+        isA<EngineStartingState>(),
+        isA<ClientConnectingState>(),
+        isA<ClientConnectedState>().having(
+          (s) => s.clientName,
+          'clientName',
+          'Test Client',
+        ),
+        isA<ClientDisconnectedState>(),
+        isA<EngineStoppedState>(),
+      ],
+    );
+
+    blocTest<EngineControlBloc, EngineControlState>(
+      'emits ClientConnectingState then ClientDisconnectedState when handshake does not complete',
+      build: buildBloc,
+      act: (bloc) async {
+        bloc.add(EngineControlEventStart(options: FakeEngineOptionsExternal()));
+        await Future.delayed(const Duration(milliseconds: 50));
+
+        final connectingMsg = EngineMessage()
+          ..clientConnecting = ClientConnecting();
+        streamController.add(EngineOutput(connectingMsg, null));
+        await Future.delayed(const Duration(milliseconds: 50));
+
+        final disconnectMsg = EngineMessage()
+          ..clientDisconnected = ClientDisconnected();
+        streamController.add(EngineOutput(disconnectMsg, null));
+        await Future.delayed(const Duration(milliseconds: 50));
+
+        await streamController.close();
+        await Future.delayed(const Duration(milliseconds: 50));
+      },
+      expect: () => [
+        isA<EngineStartingState>(),
+        isA<ClientConnectingState>(),
+        isA<ClientDisconnectedState>(),
+        isA<EngineStoppedState>(),
+      ],
     );
 
     blocTest<EngineControlBloc, EngineControlState>(

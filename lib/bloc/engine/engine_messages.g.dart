@@ -98,6 +98,9 @@ EngineError _$EngineErrorFromJson(Map<String, dynamic> json) => EngineError()
 EngineStopped _$EngineStoppedFromJson(Map<String, dynamic> json) =>
     EngineStopped();
 
+ClientConnecting _$ClientConnectingFromJson(Map<String, dynamic> json) =>
+    ClientConnecting();
+
 ClientConnected _$ClientConnectedFromJson(Map<String, dynamic> json) =>
     ClientConnected()..clientName = json['client_name'] as String;
 
@@ -190,6 +193,11 @@ EngineMessage _$EngineMessageFromJson(
   ..engineStopped = json['EngineStopped'] == null
       ? null
       : EngineStopped.fromJson(json['EngineStopped'] as Map<String, dynamic>)
+  ..clientConnecting = json['ClientConnecting'] == null
+      ? null
+      : ClientConnecting.fromJson(
+          json['ClientConnecting'] as Map<String, dynamic>,
+        )
   ..clientConnected = json['ClientConnected'] == null
       ? null
       : ClientConnected.fromJson(

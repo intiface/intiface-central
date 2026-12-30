@@ -148,6 +148,13 @@ class EngineStopped {
 }
 
 @JsonSerializable(createToJson: false)
+class ClientConnecting {
+  factory ClientConnecting.fromJson(Map<String, dynamic> json) =>
+      _$ClientConnectingFromJson(json);
+  ClientConnecting();
+}
+
+@JsonSerializable(createToJson: false)
 class ClientConnected {
   @JsonKey(name: "client_name")
   String clientName = "";
@@ -264,6 +271,7 @@ class EngineMessage {
   EngineServerCreated? engineServerCreated;
   EngineError? engineError;
   EngineStopped? engineStopped;
+  ClientConnecting? clientConnecting;
   ClientConnected? clientConnected;
   ClientDisconnected? clientDisconnected;
   DeviceConnected? deviceConnected;

@@ -78,6 +78,7 @@ class ControlWidget extends StatelessWidget {
                   current is EngineStartedState ||
                   current is EngineServerCreatedState ||
                   current is EngineStoppedState ||
+                  current is ClientConnectingState ||
                   current is ClientConnectedState ||
                   current is ClientDisconnectedState,
           builder: (context, EngineControlState state) {
@@ -96,6 +97,9 @@ class ControlWidget extends StatelessWidget {
             if (state is ClientConnectedState) {
               statusMessage = state.clientName;
               statusIcon = Icons.phone_in_talk;
+            } else if (state is ClientConnectingState) {
+              statusMessage = "Client connecting...";
+              statusIcon = Icons.ring_volume;
             } else if (state is ClientDisconnectedState ||
                 state is EngineServerCreatedState) {
               statusMessage = "Server running, no client connected";
@@ -197,6 +201,8 @@ class ControlWidget extends StatelessWidget {
               case AppMode.engine:
                 if (state is ClientConnectedState) {
                   engineStatus = "${state.clientName} connected";
+                } else if (state is ClientConnectingState) {
+                  engineStatus = "Client connecting...";
                 } else if (state is EngineStartedState ||
                     state is EngineServerCreatedState ||
                     state is ClientDisconnectedState) {
