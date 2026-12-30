@@ -78,10 +78,17 @@ class IntifaceCentralBootstrapOptions {
 
 // ignore: must_be_immutable
 class IntifaceCentralApp extends StatelessWidget with WindowListener, TrayListener {
-  IntifaceCentralApp._create({required this.guiSettingsCubit});
+  IntifaceCentralApp._create({required this.guiSettingsCubit}) : _appBuilder = null;
+
+  @visibleForTesting
+  IntifaceCentralApp.forTesting({super.key, required this.guiSettingsCubit, Future<Widget> Function()? appBuilder})
+    : _appBuilder = appBuilder {
+    _buildAppFuture = null;
+  }
 
   static List<bool Function(SentryEvent, {Hint? hint})> eventProcessors = [];
   final GuiSettingsCubit guiSettingsCubit;
+  final Future<Widget> Function()? _appBuilder;
 
   // Stored so tray listener callbacks (outside widget tree) can access BLoC/config.
   EngineControlBloc? _engineControlBloc;
@@ -630,12 +637,60 @@ class IntifaceCentralApp extends StatelessWidget with WindowListener, TrayListen
           }
           // Cache the future to prevent multiple concurrent buildApp() calls
           // which can cause FFI conflicts and race conditions
-          _buildAppFuture ??= buildApp();
+          _buildAppFuture ??= (_appBuilder ?? buildApp)();
           return FutureBuilder(
             future: _buildAppFuture,
             builder: (BuildContext context, AsyncSnapshot<Widget> snapshot) {
-              if (snapshot.hasData) {
-                return snapshot.data!;
+              if (snapshot.connectionState == ConnectionState.done) {
+                if (snapshot.hasData) {
+                  return snapshot.data!;
+                }
+                if (snapshot.hasError) {
+                  final resetCubit = BlocProvider.of<AppResetCubit>(context);
+                  return MaterialApp(
+                    title: 'Intiface Central',
+                    debugShowCheckedModeBanner: false,
+                    theme: ThemeData(brightness: Brightness.light, primarySwatch: Colors.blue, useMaterial3: true),
+                    darkTheme: ThemeData(brightness: Brightness.dark, primarySwatch: Colors.blue, useMaterial3: true),
+                    home: Scaffold(
+                      body: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                                const SizedBox(height: 16),
+                                const Text(
+                                  'Failed to initialize Intiface Central',
+                                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 12),
+                                Flexible(
+                                  child: SingleChildScrollView(
+                                    child: SelectableText(
+                                      '${snapshot.error}',
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+                                FilledButton.icon(
+                                  onPressed: resetCubit.reset,
+                                  icon: const Icon(Icons.refresh),
+                                  label: const Text('Reload'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }
               }
               return const MaterialApp(
                 title: 'Intiface Central',
