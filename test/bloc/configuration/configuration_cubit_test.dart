@@ -76,5 +76,19 @@ void main() {
       await sub.cancel();
       cubit.close();
     });
+
+    test('create() does not write removed showNotifications preference', () async {
+      final cubit = await IntifaceConfigurationCubit.create();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('showNotifications'), false);
+      cubit.close();
+    });
+
+    test('create() succeeds when legacy showNotifications key exists in prefs', () async {
+      SharedPreferences.setMockInitialValues({'showNotifications': true});
+      final cubit = await IntifaceConfigurationCubit.create();
+      expect(cubit.serverName, 'Intiface Server');
+      cubit.close();
+    });
   });
 }

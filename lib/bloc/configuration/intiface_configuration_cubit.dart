@@ -228,7 +228,6 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
     websocketServerPort = _prefs.getInt("websocketServerPort") ?? 12345;
     checkForUpdateOnStart = _prefs.getBool("checkForUpdateOnStart") ?? true;
     startServerOnStartup = _prefs.getBool("startServerOnStartup") ?? false;
-    showNotifications = _prefs.getBool("showNotifications") ?? false;
     hasRunFirstUse = _prefs.getBool("hasRunFirstUse") ?? false;
     showExtendedUI = _prefs.getBool("showExtendedUI") ?? false;
     unreadNews = _prefs.getBool("unreadNews") ?? false;
@@ -444,11 +443,6 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
   set crashReporting(bool value) {
     _prefs.setBool("crashReporting2", value);
     emit(CrashReportingState(value));
-  }
-
-  bool get showNotifications => _prefs.getBool("showNotifications")!;
-  set showNotifications(bool value) {
-    _prefs.setBool("showNotifications", value);
   }
 
   bool get hasRunFirstUse => _prefs.getBool("hasRunFirstUse")!;

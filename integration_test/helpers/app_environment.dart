@@ -24,7 +24,6 @@ class TestAppEnvironment {
       'maxPingTime': 0,
       'websocketServerAllInterfaces': false,
       'websocketServerPort': 12345,
-      'showNotifications': false,
       'hasRunFirstUse': true,
       'showExtendedUI': false,
       'unreadNews': false,
