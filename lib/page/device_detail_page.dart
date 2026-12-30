@@ -127,12 +127,9 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                 final displayName = config.displayName ?? config.name;
 
                 final deviceBloc = BlocProvider.of<DeviceManagerBloc>(context);
-                DeviceCubit? deviceCubit;
-                try {
-                  deviceCubit = deviceBloc.devices.firstWhere(
-                    (d) => d.device!.index == config.index,
-                  );
-                } catch (_) {}
+                final deviceCubit = deviceBloc.devices
+                    .where((d) => d.device?.index == config.index)
+                    .firstOrNull;
                 final isConnected =
                     deviceCubit != null &&
                     deviceCubit.state is DeviceStateOnline;
@@ -153,6 +150,7 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                               _DeviceInfoSection(
                                 config: config,
                                 identifier: currentIdentifier,
+                                isConnected: isConnected,
                               ),
                               const Divider(),
                               _DeviceConfigSection(
@@ -162,7 +160,11 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
                               ),
                               const Divider(),
                               if (isConnected)
-                                DeviceControlsSection(deviceCubit: deviceCubit),
+                                DeviceControlsSection(deviceCubit: deviceCubit)
+                              else
+                                _DisconnectedControlsNotice(
+                                  engineRunning: engineRunning,
+                                ),
                               _FeatureConfigSection(
                                 edit: _edit,
                                 definition: config,
@@ -197,8 +199,13 @@ class _DeviceDetailPageState extends State<DeviceDetailPage> {
 class _DeviceInfoSection extends StatelessWidget {
   final ExposedServerDeviceDefinition config;
   final ExposedUserDeviceIdentifier identifier;
+  final bool isConnected;
 
-  const _DeviceInfoSection({required this.config, required this.identifier});
+  const _DeviceInfoSection({
+    required this.config,
+    required this.identifier,
+    required this.isConnected,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -217,12 +224,59 @@ class _DeviceInfoSection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          _statusRow(context),
           _infoRow(context, 'Hardware Name', config.name),
           if (config.displayName != null)
             _infoRow(context, 'Display Name', config.displayName!),
           _infoRow(context, 'Protocol', identifier.protocol),
           _infoRow(context, 'Address', identifier.address),
           _infoRow(context, 'Index', config.index.toString()),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusRow(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final statusColor = isConnected
+        ? Colors.green
+        : colorScheme.onSurfaceVariant;
+    final label = isConnected ? 'Connected' : 'Disconnected';
+    final icon = isConnected
+        ? Icons.bluetooth_connected
+        : Icons.bluetooth_disabled;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 140,
+            child: Text(
+              'Status',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Icon(icon, size: 16, color: statusColor),
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: statusColor.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: statusColor.withValues(alpha: 0.4)),
+            ),
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: statusColor,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -417,6 +471,47 @@ class _DeviceConfigSection extends StatelessWidget {
   }
 }
 
+class _DisconnectedControlsNotice extends StatelessWidget {
+  final bool engineRunning;
+
+  const _DisconnectedControlsNotice({required this.engineRunning});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Device Controls',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              Icons.bluetooth_disabled,
+              color: colorScheme.onSurfaceVariant,
+            ),
+            title: const Text('Device disconnected'),
+            subtitle: Text(
+              engineRunning
+                  ? 'Connect this device to use device controls.'
+                  : 'Start the engine and connect this device to use device controls.',
+            ),
+          ),
+          const Divider(),
+        ],
+      ),
+    );
+  }
+}
+
 class DeviceControlsSection extends StatelessWidget {
   final DeviceCubit deviceCubit;
 
@@ -453,15 +548,20 @@ class DeviceControlsSection extends StatelessWidget {
             bloc: output,
             buildWhen: (previous, current) =>
                 current is DeviceOutputStateUpdate,
-            builder: (context, state) => Slider(
-              min: range[0].toDouble(),
-              max: range[1].toDouble(),
-              value: output.currentValue.floorToDouble(),
-              divisions: (range[0].abs() + range[1].abs()),
-              onChanged: (value) async {
-                output.setValue(value.ceil());
-              },
-            ),
+            builder: (context, state) {
+              final min = range[0].toDouble();
+              final max = range[1].toDouble();
+              final divisions = range[1] - range[0];
+              return Slider(
+                min: min,
+                max: max,
+                value: output.currentValue.toDouble().clamp(min, max),
+                divisions: divisions > 0 ? divisions : null,
+                onChanged: (value) async {
+                  output.setValue(value.round());
+                },
+              );
+            },
           ),
           if (observationCubit != null)
             ObservationChartWidget(observationCubit: observationCubit),
@@ -481,21 +581,31 @@ class DeviceControlsSection extends StatelessWidget {
             buildWhen: (previous, current) =>
                 current is DeviceOutputStateUpdate,
             builder: (context, state) {
+              final min = range[0].toDouble();
+              final max = range[1].toDouble();
+              final divisions = range[1] - range[0];
+              final start = output.currentMin.clamp(min, max).toDouble();
+              final end = output.currentMax.clamp(start, max).toDouble();
               return Column(
                 children: [
                   RangeSlider(
-                    max: range[1].toDouble(),
-                    values: RangeValues(output.currentMin, output.currentMax),
-                    divisions: range[1],
+                    min: min,
+                    max: max,
+                    values: RangeValues(start, end),
+                    divisions: divisions > 0 ? divisions : null,
                     onChanged: (values) async {
-                      output.setPosition(values.start, values.end);
+                      output.setPosition(
+                        values.start.roundToDouble(),
+                        values.end.roundToDouble(),
+                      );
                     },
                   ),
                   Slider(
+                    min: 0,
                     max: 3000,
-                    value: output.currentDuration.floorToDouble(),
+                    value: output.currentDuration.toDouble().clamp(0.0, 3000.0),
                     onChanged: (value) async {
-                      output.duration(value);
+                      output.duration(value.roundToDouble());
                     },
                   ),
                   TextButton(
@@ -699,7 +809,9 @@ class _FeatureCard extends StatelessWidget {
                 ? null
                 : (next) => update((p) {
                     final fresh = position ? p.position : p.value;
-                    if (fresh == null || p.disabled || next.$2 > fresh.base.$2) {
+                    if (fresh == null ||
+                        p.disabled ||
+                        next.$2 > fresh.base.$2) {
                       return;
                     }
                     fresh.user = next;
