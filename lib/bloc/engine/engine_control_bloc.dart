@@ -255,7 +255,14 @@ class EngineControlBloc extends Bloc<EngineControlEvent, EngineControlState> {
         logInfo("EngineControlEventStop: already stopped, ignoring");
         return;
       }
-      await _repo.stop();
+      try {
+        await _repo.stop();
+      } on Exception catch (error, stackTrace) {
+        logError('Failed to stop engine: $error', error, stackTrace);
+        addError(error, stackTrace);
+        if (isRunning) emit(EngineErrorState(error.toString()));
+        return;
+      }
       logInfo("EngineControlEventStop: repo stop complete");
     });
   }

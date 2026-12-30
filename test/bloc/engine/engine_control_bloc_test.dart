@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:intiface_central/bloc/engine/engine_control_bloc.dart';
 import 'package:intiface_central/bloc/engine/engine_repository.dart';
+import 'package:intiface_central/bloc/engine/foreground_task_library_engine_provider.dart';
 import 'package:intiface_central/bloc/engine/engine_messages.dart';
 import 'package:intiface_central/src/rust/api/runtime.dart';
 
@@ -82,6 +83,31 @@ void main() {
       expect(service.port, 12345);
       expect(service.txtRecords, ['path=/']);
     });
+
+    blocTest<EngineControlBloc, EngineControlState>(
+      'foreground stop timeout reports the failure without declaring a stop',
+      build: buildBloc,
+      seed: () => EngineStartedState(),
+      act: (bloc) {
+        when(() => mockRepo.stop()).thenAnswer((_) async {
+          throw const ForegroundShutdownException(
+            'native stop: EngineCleanupTimeout: generation 1 did not finish within 10s',
+          );
+        });
+        bloc.add(EngineControlEventStop());
+      },
+      expect: () => [
+        isA<EngineErrorState>().having(
+          (state) => state.error,
+          'error',
+          contains(
+            'EngineCleanupTimeout: generation 1 did not finish within 10s',
+          ),
+        ),
+      ],
+      errors: () => [isA<ForegroundShutdownException>()],
+      verify: (bloc) => expect(bloc.isRunning, isTrue),
+    );
 
     test('initial state is EngineStoppedState', () {
       final bloc = buildBloc();

@@ -328,7 +328,11 @@ impl LifecycleCoordinator {
     while let Ok(command) = receiver.recv() {
       match command {
         ReaperCommand::Start(start) => {
-          let published = shared.0.lock().state == LifecycleState::Running(start.generation);
+          // Stop can be requested between publication and reaper acceptance.
+          let published = matches!(
+            shared.0.lock().state,
+            LifecycleState::Running(id) | LifecycleState::Stopping(id) if id == start.generation
+          );
           if active.is_some() || !published {
             let reason = if active.is_some() {
               "Reaper received overlapping runtime generation".to_owned()
@@ -613,6 +617,38 @@ mod tests {
         },
       )
       .unwrap();
+  }
+
+  #[test]
+  fn stop_before_reaper_acceptance_still_reaps_generation() {
+    let lifecycle = LifecycleCoordinator::new();
+    let generation = lifecycle.reserve_start().unwrap();
+    let notifier = Arc::new(StopSignal::new());
+    {
+      let mut shared = lifecycle.shared.0.lock();
+      shared.notifier = Some(notifier.clone());
+      shared.state = LifecycleState::Running(generation);
+    }
+    let error = lifecycle.stop(Duration::ZERO).unwrap_err();
+    assert!(error.downcast_ref::<EngineCleanupTimeout>().is_some());
+    let (accepted, acceptance) = crossbeam_channel::bounded(1);
+    lifecycle
+      .commands
+      .send(ReaperCommand::Start(ReaperStart {
+        generation,
+        runtime: runtime(),
+        runner: Box::new(|stop| Box::pin(async move { stop.notified().await })),
+        notifier,
+        close: Box::new(|| {}),
+        accepted,
+      }))
+      .unwrap();
+    acceptance
+      .recv_timeout(Duration::from_secs(2))
+      .unwrap()
+      .unwrap();
+    lifecycle.stop(Duration::from_secs(2)).unwrap();
+    assert!(!lifecycle.is_started());
   }
 
   #[test]
