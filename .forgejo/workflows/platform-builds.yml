@@ -15,6 +15,8 @@ concurrency:
 jobs:
   linux-amd64:
     runs-on: linux-amd64
+    container:
+      image: node:24-bookworm
     timeout-minutes: 120
 
     defaults:
@@ -64,6 +66,7 @@ jobs:
               cmake \
               curl \
               default-jdk \
+              flatpak \
               git \
               libcurl4-openssl-dev \
               libgtk-3-dev \
@@ -190,11 +193,219 @@ jobs:
 
           echo "LINUX_ZIP_NAME=${ZIP##*/}" >> "$GITHUB_ENV"
 
+      - name: Build Linux Flatpak
+        run: |
+          set -euo pipefail
+
+          ./scripts/create-flatpak.sh x64 "$BUILD_NAME"
+          echo "LINUX_FLATPAK_NAME=intiface-central-v${BUILD_NAME}-linux-x86_64.flatpak" >> "$GITHUB_ENV"
+
       - name: Upload Linux artifacts
         uses: https://code.forgejo.org/forgejo/upload-artifact@v4
         with:
           name: linux-amd64-build
-          path: intiface-central/${{ env.LINUX_ZIP_NAME }}
+          path: |
+            intiface-central/${{ env.LINUX_ZIP_NAME }}
+            intiface-central/${{ env.LINUX_FLATPAK_NAME }}
+          if-no-files-found: error
+
+  linux-arm64:
+    runs-on: linux-arm64
+    container:
+      image: node:24-bookworm
+    timeout-minutes: 120
+
+    env:
+      CARGO_BUILD_JOBS: "3"
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: intiface-central
+
+    steps:
+      - name: Checkout Intiface Central
+        uses: https://data.forgejo.org/actions/checkout@v4
+        with:
+          path: intiface-central
+
+      - name: Verify build secrets
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+        run: |
+          set -euo pipefail
+
+          missing=0
+          for name in SENTRY_DSN DISCORD_CLIENT_ID SENTRY_AUTH_TOKEN SENTRY_ORG SENTRY_PROJECT; do
+            if [ -z "${!name:-}" ]; then
+              echo "Missing required Forgejo secret: $name" >&2
+              missing=1
+            fi
+          done
+
+          exit "$missing"
+
+      - name: Install Linux build dependencies
+        run: |
+          set -euo pipefail
+
+          if command -v apt-get >/dev/null 2>&1; then
+            SUDO=""
+            if [ "${EUID:-$(id -u)}" -ne 0 ]; then
+              SUDO="sudo"
+            fi
+
+            $SUDO apt-get update -y
+            $SUDO apt-get install -y \
+              clang \
+              cmake \
+              curl \
+              default-jdk \
+              flatpak \
+              git \
+              libcurl4-openssl-dev \
+              libgtk-3-dev \
+              libudev-dev \
+              libx11-dev \
+              libxi-dev \
+              ninja-build \
+              pkg-config \
+              unzip \
+              xz-utils \
+              zip
+          fi
+
+      - name: Install Linux toolchains
+        run: |
+          set -euo pipefail
+
+          export RUSTUP_HOME="$HOME/.rustup"
+          export CARGO_HOME="$HOME/.cargo"
+
+          if [ ! -x "$CARGO_HOME/bin/rustup" ]; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+              | sh -s -- -y --profile minimal
+          fi
+
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+          export PATH="$CARGO_HOME/bin:$PATH"
+
+          rustup update stable
+          rustup default stable
+
+          if ! command -v flutter >/dev/null 2>&1; then
+            rm -rf "$HOME/flutter"
+            git clone --depth 1 --branch stable https://github.com/flutter/flutter.git "$HOME/flutter"
+          fi
+
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/flutter/bin:$PATH"
+
+          flutter config --no-analytics
+          dart --disable-analytics
+
+      - name: Tool versions
+        run: |
+          set -euo pipefail
+
+          git --version
+          rustc --version
+          cargo --version
+          FLUTTER_COMMAND="$(command -v flutter)"
+          FLUTTER_ROOT="$(cd "$(dirname "$(dirname "$FLUTTER_COMMAND")")" && pwd)"
+          git config --global --add safe.directory "$FLUTTER_ROOT"
+          flutter --version
+          flutter doctor -v
+
+      - name: Derive build version
+        run: |
+          set -euo pipefail
+
+          PUBSPEC_VERSION="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
+          if [ -z "$PUBSPEC_VERSION" ]; then
+            echo "Could not find version in pubspec.yaml" >&2
+            exit 1
+          fi
+
+          BUILD_NAME="${PUBSPEC_VERSION%%+*}"
+          BUILD_NUMBER="${PUBSPEC_VERSION#*+}"
+          if [ "$BUILD_NUMBER" = "$PUBSPEC_VERSION" ]; then
+            BUILD_NUMBER="$GITHUB_RUN_NUMBER"
+          fi
+
+          {
+            echo "BUILD_NAME=$BUILD_NAME"
+            echo "BUILD_NUMBER=$BUILD_NUMBER"
+          } >> "$GITHUB_ENV"
+
+      - name: Rust check
+        run: cargo check --manifest-path rust/Cargo.toml --release --message-format short
+
+      - name: Flutter build
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+
+          flutter config --enable-linux-desktop
+          flutter pub get
+          flutter build linux --release \
+            --build-name "$BUILD_NAME" \
+            --build-number "$BUILD_NUMBER" \
+            --dart-define "SENTRY_DSN=$SENTRY_DSN" \
+            --dart-define "DISCORD_CLIENT_ID=$DISCORD_CLIENT_ID"
+
+      - name: Upload Linux symbols to Sentry
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+        run: ./scripts/upload-sentry-symbols.sh linux
+
+      - name: Zip Linux bundle
+        run: |
+          set -euo pipefail
+
+          if [ -r /etc/os-release ]; then
+            . /etc/os-release
+            LINUX_DISTRO_TAG="${ID:-linux}-${VERSION_ID:-unknown}"
+          else
+            LINUX_DISTRO_TAG="linux-unknown"
+          fi
+
+          ZIP="$PWD/intiface-central-v${BUILD_NAME}-linux-${LINUX_DISTRO_TAG}-arm64.zip"
+          rm -f "$ZIP"
+
+          cd build/linux/arm64/release/bundle
+          zip -r "$ZIP" ./*
+
+          cd "$GITHUB_WORKSPACE/intiface-central/linux"
+          zip -u "$ZIP" \
+            com.nonpolynomial.intiface_central.desktop \
+            com.nonpolynomial.intiface_central.metainfo.xml \
+            run_intiface_central
+
+          echo "LINUX_ZIP_NAME=${ZIP##*/}" >> "$GITHUB_ENV"
+
+      - name: Build Linux Flatpak
+        run: |
+          set -euo pipefail
+
+          ./scripts/create-flatpak.sh arm64 "$BUILD_NAME"
+          echo "LINUX_FLATPAK_NAME=intiface-central-v${BUILD_NAME}-linux-aarch64.flatpak" >> "$GITHUB_ENV"
+
+      - name: Upload Linux artifacts
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: linux-arm64-build
+          path: |
+            intiface-central/${{ env.LINUX_ZIP_NAME }}
+            intiface-central/${{ env.LINUX_FLATPAK_NAME }}
           if-no-files-found: error
 
   windows-amd64:
