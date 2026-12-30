@@ -1,3 +1,34 @@
+# v3.3.0 - 2026/12/30 (All Platforms)
+
+## Features
+
+- Update to Buttplug 13.0.1 / Intiface Engine 6.0.1 / Device Config 13.0.1 (`rust_lib_intiface_central` 2.2.0)
+  - Updates btleplug to 0.13.7
+  - Adds support for engine handshake timeout configuration
+- Add "Start Minimized" option for desktop platforms (#110)
+- Show client connecting status in the control UI while a client handshake is in progress (#309)
+- Rewrite settings screens using native `material_ui` widgets instead of `flutter_settings_ui` (#311)
+  - Improves header hierarchy and label readability on narrow screens
+- Migrate desktop window, screen, and tray management (`tray_manager`, `window_manager`, `screen_retriever`) to `nativeapi`
+- Migrate iOS app lifecycle to `UISceneDelegate` and `FlutterImplicitEngineDelegate` (#243)
+- Remove CocoaPods on macOS and iOS, using Swift Package Manager and static Rust linking
+
+## Bugfixes
+
+- Keep the main window accessible if tray setup or startup initialization fails
+- Show an error screen with a reload action when app initialization fails (#281)
+- Remember maximized window state when restoring window position (#303) and fix window bounds checks (#189)
+- Reload device configuration automatically after downloading updated device configs (#300)
+- Respect crash reporting consent in both Dart and Rust while keeping manual log submission available, and rate-limit repeated Sentry events
+- Block blank log submissions and log/display Sentry event IDs after submitting logs (#105, #138)
+- Improve log viewer usability and scrolling stability (#52, #288)
+- Handle engine stop requests during startup and surface shutdown failures properly
+- Fix device output command error handling, out-of-order completion reconciliation, and range slider edits (#282)
+- Round slider floating-point drift and show connection status on the device detail page (#192, #266)
+- Read the actual input sensor type instead of always requesting battery (#301)
+- Prefer device display name in Discord Rich Presence (#164)
+- Remove unused `showNotifications` configuration preference (#283)
+
 # v3.2.2 - 2026/10/05 (All Platforms)
 
 ## Features
