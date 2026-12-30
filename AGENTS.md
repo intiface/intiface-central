@@ -40,7 +40,7 @@ flutter pub run build_runner build
 flutter_rust_bridge_codegen generate
 ```
 
-**Linux build dependencies:** `ninja-build`, `libudev-dev`, `libgtk-3-dev`, `libcurl4-openssl-dev`. `tray_manager` 0.5.x's Linux CMake also needs ayatana/appindicator dev packages at configure time; CI runner images provide them. The plugin is runtime-gated off on Linux (`supportsTray()`) and intentionally left compiled in, matching 3.1.1.
+**Linux build dependencies:** `ninja-build`, `libudev-dev`, `libgtk-3-dev`, `libcurl4-openssl-dev`, `libx11-dev`, `libxi-dev` (`nativeapi` builds against GTK 3, X11, and Xi; `tray_manager` 0.9+ uses StatusNotifierItem over D-Bus and no longer requires ayatana/appindicator dev packages). Tray support remains runtime-gated off on Linux (`supportsTray()`).
 
 ## Architecture
 
@@ -119,7 +119,7 @@ Suites live in `test/` (`flutter_test`/`bloc_test`/`mocktail`) and `integration_
   - Debug builds cannot be started with `xcrun devicectl device process launch` — the Dart VM needs JIT, which iOS only permits under a debugger, so a cold launch dies on SIGSEGV. Use `--profile` or `--release` to launch without the tooling attached.
   - `flutter_tools` rewrites `ios/Runner.xcodeproj/project.pbxproj` on every run (for example normalizing `objectVersion` 60 -> 54). This is normalization, not an Xcode migration; commit it rather than fighting it.
 - **Windows:** MSIX packaging (the `msix` dev-dependency and its pubspec config) was removed; Windows Store packaging is not currently configured.
-- **Desktop:** Window management via `window_manager` package. Tray support is macOS/Windows only (`supportsTray()` in `lib/util/intiface_util.dart`), consumed through `tray_manager`'s deprecated `legacy.dart` bridge (the pre-nativeapi API). Migration to the nativeapi-based API is planned follow-up work; `legacy.dart` is slated for removal in a future tray_manager release.
+- **Desktop:** Window management (`window_manager` 0.7+), display lookup (`screen_retriever` 0.4+), and tray (`tray_manager` 0.9+) all use the `nativeapi`-based API directly (`cnativeapi` 0.6.4+ fixes the Windows `TaskbarRestartWatcher` static-destruction-order exit crash). Tray support is macOS/Windows only (`supportsTray()` in `lib/util/intiface_util.dart`).
 
 ## Contributing
 

@@ -61,33 +61,15 @@ add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 #
 # Any new source files that you add to the application should be added here.
 
-# Auto-filter tray_manager from the generated plugin registrant.
-# tray_manager requires libayatana-appindicator3 which is not reliably available
-# across Linux desktop environments. This re-runs whenever flutter pub get
-# regenerates the file.
-set(FILTERED_REGISTRANT "${CMAKE_CURRENT_BINARY_DIR}/filtered_plugin_registrant.cc")
-add_custom_command(
-  OUTPUT "${FILTERED_REGISTRANT}"
-  COMMAND grep -vi tray_manager
-    "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
-    > "${FILTERED_REGISTRANT}"
-  DEPENDS "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
-  COMMENT "Filtering tray_manager from plugin registrant for Linux build"
-)
-
 add_executable(${BINARY_NAME}
   "main.cc"
   "my_application.cc"
-  "${FILTERED_REGISTRANT}"
+  "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 
 # Apply the standard set of build settings. This can be removed for applications
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
-
-# The filtered registrant lives in the build dir but #includes
-# "generated_plugin_registrant.h" from the flutter managed dir.
-target_include_directories(${BINARY_NAME} PRIVATE "${FLUTTER_MANAGED_DIR}")
 
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
@@ -107,20 +89,7 @@ set_target_properties(${BINARY_NAME}
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
-#
-# --- tray_manager exclusion (Linux) ---
-# tray_manager requires libayatana-appindicator3 which is not reliably available
-# across Linux desktop environments. It is only used on Windows and macOS.
-# We must filter it out BEFORE including generated_plugins.cmake, because that
-# file's foreach loop immediately calls add_subdirectory() for each plugin,
-# which triggers tray_manager's own CMakeLists.txt and its pkg_check_modules().
-set(GENERATED_PLUGINS_CMAKE "${FLUTTER_MANAGED_DIR}/generated_plugins.cmake")
-set(FILTERED_PLUGINS_CMAKE "${CMAKE_CURRENT_BINARY_DIR}/filtered_plugins.cmake")
-execute_process(
-  COMMAND grep -vi tray_manager "${GENERATED_PLUGINS_CMAKE}"
-  OUTPUT_FILE "${FILTERED_PLUGINS_CMAKE}"
-)
-include("${FILTERED_PLUGINS_CMAKE}")
+include(flutter/generated_plugins.cmake)
 
 include(./rust.cmake)
 

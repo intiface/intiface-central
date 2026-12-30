@@ -7,31 +7,33 @@ import 'package:intiface_central/bloc/configuration/intiface_configuration_cubit
 import 'package:intiface_central/bloc/util/gui_settings_cubit.dart';
 import 'package:intiface_central/intiface_central_app.dart';
 import 'package:intiface_central/util/intiface_util.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:window_manager/window_manager.dart';
+
+class MockWindow extends Mock implements Window {
+  @override
+  String get title => '';
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  const windowManagerChannel = MethodChannel('window_manager');
 
   group('Window maximize state persistence and restore', () {
     late Directory tempDir;
     late GuiSettingsCubit guiSettingsCubit;
     late IntifaceConfigurationCubit configCubit;
+    late MockWindow mockWindow;
     late IntifaceCentralApp app;
-
-    late bool isMaximized;
-    late Rect currentBounds;
-    late List<String> invokedMethods;
 
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('intiface_window_test_');
       await IntifacePaths.initForTest(tempDir);
       SharedPreferences.setMockInitialValues({});
 
-      isMaximized = false;
-      currentBounds = const Rect.fromLTWH(100, 120, 900, 700);
-      invokedMethods = [];
+      mockWindow = MockWindow();
+      when(() => mockWindow.isMaximized).thenReturn(false);
+      when(() => mockWindow.bounds).thenReturn(const Rect.fromLTWH(100, 120, 900, 700).toNative());
 
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMessageHandler('flutter/assets', (message) async {
@@ -47,41 +49,16 @@ void main() {
             return null;
           });
 
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(windowManagerChannel, (call) async {
-            switch (call.method) {
-              case 'isMaximized':
-                return isMaximized;
-              case 'isMinimized':
-                return false;
-              case 'getBounds':
-                return <String, double>{
-                  'x': currentBounds.left,
-                  'y': currentBounds.top,
-                  'width': currentBounds.width,
-                  'height': currentBounds.height,
-                };
-              case 'show':
-              case 'focus':
-              case 'maximize':
-                invokedMethods.add(call.method);
-                return null;
-              default:
-                return null;
-            }
-          });
-
       guiSettingsCubit = await GuiSettingsCubit.create();
       configCubit = await IntifaceConfigurationCubit.create();
       app = IntifaceCentralApp.forTest(
         guiSettingsCubit: guiSettingsCubit,
         configCubit: configCubit,
+        window: mockWindow,
       );
     });
 
     tearDown(() async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(windowManagerChannel, null);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMessageHandler('flutter/assets', null);
       await guiSettingsCubit.close();
@@ -89,76 +66,83 @@ void main() {
       await tempDir.delete(recursive: true);
     });
 
-    test('onWindowMaximize persists windowMaximized = true', () {
+    test('WindowMaximizedEvent persists windowMaximized = true', () {
       expect(configCubit.windowMaximized, false);
-      app.onWindowMaximize();
+      app.handleWindowEvent(const WindowMaximizedEvent(windowId: 1));
       expect(configCubit.windowMaximized, true);
     });
 
-    test('onWindowUnmaximize persists windowMaximized = false and updates bounds', () async {
+    test('WindowRestoredEvent persists windowMaximized = false and updates bounds', () {
       configCubit.windowMaximized = true;
-      currentBounds = const Rect.fromLTWH(250, 180, 1024, 768);
+      when(() => mockWindow.isMaximized).thenReturn(false);
+      when(() => mockWindow.bounds).thenReturn(const Rect.fromLTWH(250, 180, 1024, 768).toNative());
 
-      app.onWindowUnmaximize();
-      await Future<void>.delayed(Duration.zero);
+      app.handleWindowEvent(const WindowRestoredEvent(windowId: 1));
 
       expect(configCubit.windowMaximized, false);
       expect(guiSettingsCubit.getWindowPosition(), const Offset(250, 180));
       expect(guiSettingsCubit.getWindowSize(), const Size(1024, 768));
     });
 
-    test('onWindowResize and onWindowMove save bounds when not maximized', () async {
-      isMaximized = false;
-      currentBounds = const Rect.fromLTWH(150, 200, 1100, 820);
+    test('WindowResizedEvent and WindowMovedEvent save bounds when not maximized', () {
+      when(() => mockWindow.isMaximized).thenReturn(false);
 
-      app.onWindowMove();
-      app.onWindowResize();
-      await Future<void>.delayed(Duration.zero);
+      app.handleWindowEvent(WindowMovedEvent(windowId: 1, newPosition: const Offset(150, 200).toNative()));
+      app.handleWindowEvent(WindowResizedEvent(windowId: 1, newSize: const Size(1100, 820).toNative()));
 
       expect(guiSettingsCubit.getWindowPosition(), const Offset(150, 200));
       expect(guiSettingsCubit.getWindowSize(), const Size(1100, 820));
     });
 
-    test('onWindowResize and onWindowMove do not overwrite bounds while maximized', () async {
+    test('WindowResizedEvent and WindowMovedEvent do not overwrite bounds while maximized', () {
       guiSettingsCubit.setWindowPosition(const Offset(100, 120));
       guiSettingsCubit.setWindowSize(const Size(900, 700));
+      when(() => mockWindow.isMaximized).thenReturn(true);
 
-      isMaximized = true;
-      currentBounds = const Rect.fromLTWH(0, 0, 2560, 1440);
-
-      app.onWindowMove();
-      app.onWindowResize();
-      await Future<void>.delayed(Duration.zero);
+      app.handleWindowEvent(WindowMovedEvent(windowId: 1, newPosition: Offset.zero.toNative()));
+      app.handleWindowEvent(WindowResizedEvent(windowId: 1, newSize: const Size(2560, 1440).toNative()));
 
       expect(guiSettingsCubit.getWindowPosition(), const Offset(100, 120));
       expect(guiSettingsCubit.getWindowSize(), const Size(900, 700));
     });
 
-    test('showWindowWithRestoredState maximizes when restoreWindowLocation and windowMaximized are true', () async {
+    test('showWindowWithRestoredState maximizes when restoreWindowLocation and windowMaximized are true', () {
       configCubit.restoreWindowLocation = true;
       configCubit.windowMaximized = true;
 
-      await app.showWindowWithRestoredState(configCubit);
+      app.showWindowWithRestoredState(configCubit);
 
-      expect(invokedMethods, ['show', 'maximize', 'focus']);
+      verifyInOrder([
+        () => mockWindow.show(),
+        () => mockWindow.maximize(),
+        () => mockWindow.focus(),
+      ]);
     });
 
-    test('showWindowWithRestoredState does not maximize when windowMaximized is false', () async {
+    test('showWindowWithRestoredState does not maximize when windowMaximized is false', () {
       configCubit.restoreWindowLocation = true;
       configCubit.windowMaximized = false;
 
-      await app.showWindowWithRestoredState(configCubit);
+      app.showWindowWithRestoredState(configCubit);
 
-      expect(invokedMethods, ['show', 'focus']);
+      verifyInOrder([
+        () => mockWindow.show(),
+        () => mockWindow.focus(),
+      ]);
+      verifyNever(() => mockWindow.maximize());
     });
 
-    test('showWindowWithRestoredState does not maximize when restoreWindowLocation is false', () async {
+    test('showWindowWithRestoredState does not maximize when restoreWindowLocation is false', () {
       configCubit.restoreWindowLocation = false;
       configCubit.windowMaximized = true;
 
-      await app.showWindowWithRestoredState(configCubit);
+      app.showWindowWithRestoredState(configCubit);
 
-      expect(invokedMethods, ['show', 'focus']);
+      verifyInOrder([
+        () => mockWindow.show(),
+        () => mockWindow.focus(),
+      ]);
+      verifyNever(() => mockWindow.maximize());
     });
   });
 }

@@ -1,6 +1,3 @@
-// tray_manager is consumed through the deprecated pre-nativeapi API bridge.
-// Migration to the nativeapi-based API is planned follow-up work.
-// ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:io';
 
@@ -41,7 +38,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:pubspec_parse/pubspec_parse.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:sentry/sentry_io.dart';
-import 'package:tray_manager/tray_manager.dart';
+import 'package:tray_manager/tray_manager.dart' hide Image;
 import 'package:window_manager/window_manager.dart';
 import 'package:intiface_central/src/rust/frb_generated.dart';
 import 'package:intiface_central/src/rust/api/util.dart';
@@ -77,7 +74,7 @@ class IntifaceCentralBootstrapOptions {
 }
 
 // ignore: must_be_immutable
-class IntifaceCentralApp extends StatelessWidget with WindowListener, TrayListener {
+class IntifaceCentralApp extends StatelessWidget {
   IntifaceCentralApp._create({required this.guiSettingsCubit}) : _appBuilder = null;
 
   @visibleForTesting
@@ -90,9 +87,15 @@ class IntifaceCentralApp extends StatelessWidget with WindowListener, TrayListen
   final GuiSettingsCubit guiSettingsCubit;
   final Future<Widget> Function()? _appBuilder;
 
-  // Stored so tray listener callbacks (outside widget tree) can access BLoC/config.
+  // Stored so window/tray listener callbacks (outside widget tree) can access BLoC/config.
   EngineControlBloc? _engineControlBloc;
   IntifaceConfigurationCubit? _configCubit;
+  Window? _window;
+  ListenerId? _windowListenerId;
+  bool _preventClose = false;
+  TrayIcon? _trayIcon;
+  Menu? _trayMenu;
+  ListenerId? _trayListenerId;
 
   // Cache the buildApp() future to prevent multiple concurrent initializations.
   // This fixes a race condition where FutureBuilder would call buildApp() on every
@@ -110,145 +113,192 @@ class IntifaceCentralApp extends StatelessWidget with WindowListener, TrayListen
   factory IntifaceCentralApp.forTest({
     required GuiSettingsCubit guiSettingsCubit,
     IntifaceConfigurationCubit? configCubit,
+    Window? window,
   }) {
     final app = IntifaceCentralApp._create(guiSettingsCubit: guiSettingsCubit);
     app._configCubit = configCubit;
+    app._window = window;
     return app;
   }
 
   void windowDisplayModeResize(bool useCompactDisplay, GuiSettingsCubit settingsCubit) {
+    final window = _window;
+    if (window == null) {
+      return;
+    }
     const compactSize = Size(500, 175);
     if (useCompactDisplay) {
-      windowManager.setMinimumSize(compactSize);
-      windowManager.setMaximumSize(compactSize);
-      windowManager.setSize(compactSize);
+      window.minimumSize = compactSize.toNative();
+      window.maximumSize = compactSize.toNative();
+      window.setSize(compactSize.toNative(), false);
     } else {
-      windowManager.setMinimumSize(const Size(800, 600));
-      windowManager.setMaximumSize(const Size(10000, 10000));
+      window.minimumSize = const Size(800, 600).toNative();
+      window.maximumSize = const Size(10000, 10000).toNative();
       var size = settingsCubit.getWindowSize();
-      windowManager.setSize(size);
+      window.setSize(size.toNative(), false);
     }
-  }
-
-  @override
-  void onWindowResize() async {
-    if (await windowManager.isMaximized()) {
-      return;
-    }
-    guiSettingsCubit.setWindowSize(await windowManager.getSize());
-  }
-
-  @override
-  void onWindowMove() async {
-    if (await windowManager.isMaximized()) {
-      return;
-    }
-    var windowPosition = await windowManager.getPosition();
-    guiSettingsCubit.setWindowPosition(windowPosition);
-  }
-
-  @override
-  void onWindowMaximize() {
-    _configCubit?.windowMaximized = true;
-  }
-
-  @override
-  void onWindowUnmaximize() async {
-    _configCubit?.windowMaximized = false;
-    var bounds = await windowManager.getBounds();
-    guiSettingsCubit.setWindowSize(bounds.size);
-    guiSettingsCubit.setWindowPosition(bounds.topLeft);
   }
 
   @visibleForTesting
-  Future<void> showWindowWithRestoredState(IntifaceConfigurationCubit configCubit) async {
-    await windowManager.show();
+  void handleWindowEvent(WindowEvent event) {
+    final window = _window;
+    if (window == null) {
+      return;
+    }
+    switch (event) {
+      case WindowResizedEvent():
+        if (window.isMaximized) {
+          return;
+        }
+        guiSettingsCubit.setWindowSize(event.newSize.toSize());
+      case WindowMovedEvent():
+        if (window.isMaximized) {
+          return;
+        }
+        guiSettingsCubit.setWindowPosition(event.newPosition.toOffset());
+      case WindowMaximizedEvent():
+        _configCubit?.windowMaximized = true;
+      case WindowRestoredEvent():
+        if (!window.isMaximized && (_configCubit?.windowMaximized ?? false)) {
+          _configCubit?.windowMaximized = false;
+          var bounds = window.bounds.toRect();
+          guiSettingsCubit.setWindowSize(bounds.size);
+          guiSettingsCubit.setWindowPosition(bounds.topLeft);
+        }
+      case WindowCloseRequestedEvent():
+        if (_preventClose) {
+          event.request.cancel();
+          window.hide();
+        }
+      default:
+        break;
+    }
+  }
+
+  @visibleForTesting
+  void showWindowWithRestoredState(IntifaceConfigurationCubit configCubit) {
+    final window = _window;
+    if (window == null) {
+      return;
+    }
+    window.show();
     if (configCubit.restoreWindowLocation && configCubit.windowMaximized) {
       logInfo("Restoring maximized window state");
-      await windowManager.maximize();
+      window.maximize();
     }
-    await windowManager.focus();
+    window.focus();
   }
 
-  @override
-  void onWindowClose() async {
-    var isPreventClose = await windowManager.isPreventClose();
-    if (isPreventClose) {
-      await windowManager.hide();
+  void _destroyTray() {
+    if (_trayIcon != null) {
+      if (_trayListenerId != null) {
+        _trayIcon!.removeListener(_trayListenerId!);
+        _trayListenerId = null;
+      }
+      _trayIcon!.setVisible(false);
+      _trayIcon!.setContextMenu(null);
+      _trayIcon!.dispose();
+      _trayIcon = null;
     }
+    _trayMenu?.dispose();
+    _trayMenu = null;
   }
 
-  Future<void> _setupTray(IntifaceConfigurationCubit configCubit) async {
+  void _setupTray(IntifaceConfigurationCubit configCubit) {
     if (configCubit.trayIconMode == "none") {
-      await trayManager.destroy();
-      trayManager.removeListener(this);
-      await windowManager.setPreventClose(false);
+      _destroyTray();
+      _preventClose = false;
       return;
     }
 
-    await trayManager.setIcon(
+    final trayIcon = _trayIcon ??= TrayIcon.create();
+    if (trayIcon == null) {
+      logWarning("Failed to create system tray icon");
+      return;
+    }
+
+    trayIcon.icon = ImageAsset.fromAsset(
       Platform.isWindows ? 'assets/icons/intiface_central_icon.ico' : 'assets/icons/intiface_central_icon.png',
     );
-    await trayManager.setToolTip('Intiface Central');
-    await _updateTrayMenu();
-    trayManager.addListener(this);
+    trayIcon.setTooltip('Intiface Central');
+    _updateTrayMenu();
+    trayIcon.setContextMenuTrigger(
+      Platform.isMacOS ? ContextMenuTrigger.clicked : ContextMenuTrigger.rightClicked,
+    );
+    _trayListenerId ??= trayIcon.addListener((event) {
+      if (event is TrayIconClickedEvent && !Platform.isMacOS) {
+        _window?.show();
+        _window?.focus();
+      }
+    });
+    trayIcon.setVisible(true);
 
     // In tray_only mode, intercept window close to hide instead
-    await windowManager.setPreventClose(configCubit.trayIconMode == "tray_only");
+    _preventClose = configCubit.trayIconMode == "tray_only";
   }
 
-  Future<void> _updateTrayMenu() async {
-    var isRunning = _engineControlBloc?.isRunning ?? false;
-    Menu menu = Menu(
-      items: [
-        MenuItem(key: 'show_window', label: 'Show Window'),
-        MenuItem.separator(),
-        MenuItem(key: 'toggle_server', label: isRunning ? 'Stop Server' : 'Start Server'),
-        MenuItem.separator(),
-        MenuItem(key: 'quit', label: 'Quit'),
-      ],
-    );
-    await trayManager.setContextMenu(menu);
-  }
-
-  @override
-  void onTrayIconMouseDown() {
-    if (Platform.isMacOS) {
-      // macOS menu bar extras conventionally show menu on any click
-      trayManager.popUpContextMenu();
-    } else {
-      windowManager.show();
-      windowManager.focus();
+  void _updateTrayMenu() {
+    final trayIcon = _trayIcon;
+    if (trayIcon == null) {
+      return;
     }
-  }
+    var isRunning = _engineControlBloc?.isRunning ?? false;
+    final menu = Menu.create();
+    if (menu == null) {
+      return;
+    }
 
-  @override
-  void onTrayIconRightMouseDown() {
-    trayManager.popUpContextMenu();
-  }
+    final showWindowItem = MenuItem.createWithLabelAndType('Show Window', MenuItemType.normal);
+    if (showWindowItem != null) {
+      showWindowItem.addListener((event) {
+        if (event is MenuItemClickedEvent) {
+          _window?.show();
+          _window?.focus();
+        }
+      });
+      menu.addItem(showWindowItem);
+    }
 
-  @override
-  void onTrayMenuItemClick(MenuItem menuItem) async {
-    switch (menuItem.key) {
-      case 'show_window':
-        await windowManager.show();
-        await windowManager.focus();
-      case 'toggle_server':
-        if (_engineControlBloc != null && _configCubit != null) {
+    menu.addSeparator();
+
+    final toggleServerItem = MenuItem.createWithLabelAndType(
+      isRunning ? 'Stop Server' : 'Start Server',
+      MenuItemType.normal,
+    );
+    if (toggleServerItem != null) {
+      toggleServerItem.addListener((event) async {
+        if (event is MenuItemClickedEvent && _engineControlBloc != null && _configCubit != null) {
           if (_engineControlBloc!.isRunning) {
             _engineControlBloc!.add(EngineControlEventStop());
           } else {
             _engineControlBloc!.add(EngineControlEventStart(options: await _configCubit!.getEngineOptions()));
           }
         }
-      case 'quit':
-        if (_engineControlBloc?.isRunning ?? false) {
-          _engineControlBloc!.add(EngineControlEventStop());
-          await Future.delayed(const Duration(milliseconds: 1500));
-        }
-        await trayManager.destroy();
-        exit(0);
+      });
+      menu.addItem(toggleServerItem);
     }
+
+    menu.addSeparator();
+
+    final quitItem = MenuItem.createWithLabelAndType('Quit', MenuItemType.normal);
+    if (quitItem != null) {
+      quitItem.addListener((event) async {
+        if (event is MenuItemClickedEvent) {
+          if (_engineControlBloc?.isRunning ?? false) {
+            _engineControlBloc!.add(EngineControlEventStop());
+            await Future.delayed(const Duration(milliseconds: 1500));
+          }
+          _destroyTray();
+          exit(0);
+        }
+      });
+      menu.addItem(quitItem);
+    }
+
+    final previousMenu = _trayMenu;
+    _trayMenu = menu;
+    trayIcon.setContextMenu(menu);
+    previousMenu?.dispose();
   }
 
   Future<Widget> buildApp({
@@ -297,56 +347,60 @@ class IntifaceCentralApp extends StatelessWidget with WindowListener, TrayListen
     }
 
     if (isDesktop() && options.initializeWindowing) {
-      // Must add this line before we work with the manager.
-      await windowManager.ensureInitialized();
-
-      String windowTitle = kDebugMode ? "Intiface® Central $packageVersion DEBUG" : "Intiface® Central $packageVersion";
-
-      WindowOptions windowOptions = const WindowOptions(
-        //center: true,
-        //title: windowTitle,
-        //backgroundColor: Colors.transparent,
-      );
-
-      windowManager.setTitle(windowTitle);
-
-      windowManager.addListener(this);
+      final window = WindowManager.instance.getCurrent();
+      _window = window;
       _configCubit = configCubit;
 
-      // #87: Fetch our displays and make sure what we're trying to show is in bounds. If it isn't, set to top left of
-      // main display.
+      if (window != null) {
+        String windowTitle = kDebugMode ? "Intiface® Central $packageVersion DEBUG" : "Intiface® Central $packageVersion";
+        window.title = windowTitle;
 
-      var displays = await screenRetriever.getAllDisplays();
-      var windowPosition = guiSettingsCubit.getWindowPosition();
-      var windowInBounds = false;
-      for (var display in displays) {
-        logInfo(
-          "Testing window position $windowPosition against ${display.name} (${display.size} ${display.visiblePosition})",
-        );
-        if (display.visiblePosition!.dx < windowPosition.dx &&
-            (display.visiblePosition!.dx + display.size.width) > windowPosition.dx &&
-            display.visiblePosition!.dy < windowPosition.dy &&
-            (display.visiblePosition!.dy + display.size.height) > windowPosition.dy) {
-          windowInBounds = true;
-          logInfo("Window in bounds for ${display.name}");
-          break;
+        if (_windowListenerId != null) {
+          window.removeListener(_windowListenerId!);
         }
-      }
-      if (!windowInBounds) {
-        logInfo("Window position out of bounds, resetting position");
-        guiSettingsCubit.setWindowPosition(const Offset(0.0, 0.0));
-      } else if (configCubit.restoreWindowLocation) {
-        // Only restore the window location if the option to do so is on.
-        logInfo("Restoring window position to ${guiSettingsCubit.getWindowPosition()}");
-        await windowManager.setPosition(guiSettingsCubit.getWindowPosition());
-      } else {
-        logInfo("Window location not restored due to configuration settings");
-      }
+        _windowListenerId = window.addListener(handleWindowEvent);
 
-      windowDisplayModeResize(configCubit.useCompactDisplay, guiSettingsCubit);
-      await windowManager.waitUntilReadyToShow(windowOptions, () async {
-        await showWindowWithRestoredState(configCubit);
-      });
+        // #87: Fetch our displays and make sure what we're trying to show is in bounds. If it isn't, set to top left of
+        // main display.
+        var displays = DisplayManager.instance.getAll();
+        var windowPosition = guiSettingsCubit.getWindowPosition();
+        var windowInBounds = false;
+        try {
+          for (var display in displays) {
+            final workArea = display.workArea.toRect();
+            final displaySize = display.size.toSize();
+            logInfo(
+              "Testing window position $windowPosition against ${display.name} ($displaySize ${workArea.topLeft})",
+            );
+            if (workArea.left < windowPosition.dx &&
+                (workArea.left + displaySize.width) > windowPosition.dx &&
+                workArea.top < windowPosition.dy &&
+                (workArea.top + displaySize.height) > windowPosition.dy) {
+              windowInBounds = true;
+              logInfo("Window in bounds for ${display.name}");
+              break;
+            }
+          }
+        } finally {
+          for (var display in displays) {
+            display.dispose();
+          }
+        }
+
+        if (!windowInBounds) {
+          logInfo("Window position out of bounds, resetting position");
+          guiSettingsCubit.setWindowPosition(const Offset(0.0, 0.0));
+        } else if (configCubit.restoreWindowLocation) {
+          // Only restore the window location if the option to do so is on.
+          logInfo("Restoring window position to ${guiSettingsCubit.getWindowPosition()}");
+          window.position = guiSettingsCubit.getWindowPosition().toNative();
+        } else {
+          logInfo("Window location not restored due to configuration settings");
+        }
+
+        windowDisplayModeResize(configCubit.useCompactDisplay, guiSettingsCubit);
+        showWindowWithRestoredState(configCubit);
+      }
 
       configCubit.stream.listen((event) {
         if (event is! UseCompactDisplayState) {
@@ -458,7 +512,7 @@ class IntifaceCentralApp extends StatelessWidget with WindowListener, TrayListen
 
     // Set up system tray on supported platforms (Windows/macOS only, not Linux)
     if (options.initializeTray && supportsTray()) {
-      await _setupTray(configCubit);
+      _setupTray(configCubit);
 
       // Update tray menu when engine state changes
       engineControlBloc.stream.listen((state) {
