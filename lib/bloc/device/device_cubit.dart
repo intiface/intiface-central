@@ -74,6 +74,9 @@ class DeviceCubit extends Cubit<DeviceState> {
     for (var obs in _observations.values) {
       obs.close();
     }
+    for (var output in _outputs) {
+      output.close();
+    }
     _observations = {};
     _outputs = [];
     emit(DeviceStateOffline());
