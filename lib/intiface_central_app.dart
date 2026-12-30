@@ -586,8 +586,19 @@ class IntifaceCentralApp extends StatelessWidget {
       }
     });
 
-    if (options.initializeSentry && const String.fromEnvironment('SENTRY_DSN').isNotEmpty) {
-      await crashReporting(sentryApiKey: const String.fromEnvironment('SENTRY_DSN'));
+    if (options.initializeSentry && configCubit.canUseCrashReporting) {
+      Future<void> updateNativeReporting(bool allowed) async {
+        setCrashReportingConsent(allowed: allowed);
+        if (!allowed) return;
+        try {
+          await crashReporting(sentryApiKey: const String.fromEnvironment('SENTRY_DSN'));
+        } catch (error, stack) {
+          logError('Failed to initialise native crash reporting', error, stack);
+        }
+      }
+
+      configCubit.onCrashReportingChanged = updateNativeReporting;
+      await updateNativeReporting(configCubit.crashReporting);
     }
 
     DiscordBloc discordBloc = DiscordBloc();
@@ -681,21 +692,6 @@ class IntifaceCentralApp extends StatelessWidget {
         engineControlBloc.add(EngineControlEventStart(options: await configCubit.getEngineOptions()));
       }
     }
-
-    // Make sure we only send crash reports if crash reporting is on or if the user is doing a manual log submission.
-    IntifaceCentralApp.eventProcessors.add((event, {hint}) {
-      logInfo(event.eventId);
-      if (!configCubit.crashReporting) {
-        if (event.tags?.containsKey("ManualLogSubmit") != true) {
-          logWarning("Crash/error received but CrashReporting is off, not sending to devs.");
-          return false;
-        }
-        logWarning("Manual log submission, crashReporting is off, overriding and sending to devs.");
-      } else {
-        logWarning("Submitting crash report/logs to developers.");
-      }
-      return true;
-    });
 
     return MultiBlocProvider(
       providers: [

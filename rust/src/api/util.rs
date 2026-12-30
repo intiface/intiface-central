@@ -1,4 +1,7 @@
-use std::sync::Arc;
+use std::sync::{
+  Arc,
+  atomic::{AtomicBool, Ordering},
+};
 
 use flutter_rust_bridge::frb;
 use lazy_static::lazy_static;
@@ -33,13 +36,47 @@ pub fn shutdown_logging() {
   *LOGGER.lock() = None;
 }
 
+static REPORTING_ALLOWED: AtomicBool = AtomicBool::new(false);
+
+#[frb(sync)]
+pub fn set_crash_reporting_consent(allowed: bool) {
+  REPORTING_ALLOWED.store(allowed, Ordering::Release);
+}
+
+fn filter_event(
+  event: sentry::protocol::Event<'static>,
+) -> Option<sentry::protocol::Event<'static>> {
+  if !REPORTING_ALLOWED.load(Ordering::Acquire) {
+    return None;
+  }
+  crate::sentry_limiter::before_send(event)
+}
+
 pub fn crash_reporting(sentry_api_key: String) {
-  // Set up Sentry
-  info!("Initializing native crash reporting.");
-  let _ = CRASH_REPORTING.set(sentry::init(
-    sentry::ClientOptions::new()
-      .dsn(&sentry_api_key)
-      .maybe_release(sentry::release_name!()),
-  ));
-  info!("Native crash reporting initialized");
+  if !REPORTING_ALLOWED.load(Ordering::Acquire) {
+    return;
+  }
+  CRASH_REPORTING.get_or_init(|| {
+    info!("Initializing native crash reporting.");
+    sentry::init(
+      sentry::ClientOptions::new()
+        .dsn(&sentry_api_key)
+        .maybe_release(sentry::release_name!())
+        .before_send(filter_event),
+    )
+  });
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn native_consent_applies_to_each_event() {
+    assert!(filter_event(Default::default()).is_none());
+    set_crash_reporting_consent(true);
+    assert!(filter_event(Default::default()).is_some());
+    set_crash_reporting_consent(false);
+    assert!(filter_event(Default::default()).is_none());
+  }
 }

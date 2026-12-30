@@ -445,9 +445,12 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
     emit(UseSimulatedDevicesState(value));
   }
 
+  void Function(bool)? onCrashReportingChanged;
+
   bool get crashReporting => _prefs.getBool("crashReporting2")!;
   set crashReporting(bool value) {
     _prefs.setBool("crashReporting2", value);
+    onCrashReportingChanged?.call(value);
     emit(CrashReportingState(value));
   }
 
