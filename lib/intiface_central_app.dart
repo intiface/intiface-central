@@ -990,6 +990,11 @@ class IntifaceCentralView extends StatelessWidget {
             useMaterial3: true,
           ),
           themeMode: themeMode,
+          builder: (context, child) =>
+              // ignore: deprecated_member_use
+              MaterialUiCompatibilityBridge(
+                child: child ?? const SizedBox.shrink(),
+              ),
           home: const IntifaceCentralPage(),
         );
       },

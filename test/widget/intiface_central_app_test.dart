@@ -1,7 +1,20 @@
 import 'dart:async';
 
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as legacy;
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intiface_central/bloc/configuration/intiface_configuration_cubit.dart';
+import 'package:intiface_central/bloc/device/device_manager_bloc.dart';
+import 'package:intiface_central/bloc/device_configuration/user_device_configuration_cubit.dart';
+import 'package:intiface_central/bloc/engine/engine_control_bloc.dart';
+import 'package:intiface_central/bloc/update/update_bloc.dart';
+import 'package:intiface_central/bloc/util/asset_cubit.dart';
+import 'package:intiface_central/bloc/util/error_notifier_cubit.dart';
+import 'package:intiface_central/bloc/util/gui_settings_cubit.dart';
+import 'package:intiface_central/bloc/util/navigation_cubit.dart';
+import 'package:intiface_central/bloc/util/network_info_cubit.dart';
 import 'package:intiface_central/intiface_central_app.dart';
 import 'package:intiface_central/util/intiface_util.dart';
 import 'package:mocktail/mocktail.dart';
@@ -235,5 +248,83 @@ void main() {
         verifyNever(() => mockWindow.focus());
       },
     );
+  });
+
+  group('IntifaceCentralView legacy theme compatibility bridge', () {
+    Future<void> pumpView(
+      WidgetTester tester, {
+      required String themeModeSetting,
+    }) async {
+      final engineBloc = MockEngineControlBloc();
+      when(() => engineBloc.state).thenReturn(EngineStoppedState());
+      when(() => engineBloc.isRunning).thenReturn(false);
+
+      final deviceManagerBloc = MockDeviceManagerBloc();
+      when(
+        () => deviceManagerBloc.state,
+      ).thenReturn(DeviceManagerInitialState());
+      when(() => deviceManagerBloc.devices).thenReturn([]);
+      when(() => deviceManagerBloc.scanning).thenReturn(false);
+
+      final configCubit = MockIntifaceConfigurationCubit();
+      stubConfigurationCubit(configCubit, themeModeSetting: themeModeSetting);
+
+      final guiSettingsCubit = MockGuiSettingsCubit();
+      stubGuiSettingsCubit(guiSettingsCubit);
+
+      final userConfigCubit = MockUserDeviceConfigurationCubit();
+      stubUserDeviceConfigurationCubit(userConfigCubit);
+
+      final updateBloc = MockUpdateBloc();
+      when(() => updateBloc.state).thenReturn(UpdaterInitialized());
+
+      final assetCubit = MockAssetCubit();
+      stubAssetCubit(assetCubit);
+      when(() => assetCubit.newsAsset).thenReturn('');
+
+      final networkInfoCubit = MockNetworkInfoCubit();
+      stubNetworkInfoCubit(networkInfoCubit);
+
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<EngineControlBloc>.value(value: engineBloc),
+            BlocProvider<DeviceManagerBloc>.value(value: deviceManagerBloc),
+            BlocProvider<NavigationCubit>(create: (_) => NavigationCubit()),
+            BlocProvider<UpdateBloc>.value(value: updateBloc),
+            BlocProvider<AssetCubit>.value(value: assetCubit),
+            BlocProvider<IntifaceConfigurationCubit>.value(value: configCubit),
+            BlocProvider<NetworkInfoCubit>.value(value: networkInfoCubit),
+            BlocProvider<ErrorNotifierCubit>(
+              create: (_) => ErrorNotifierCubit(),
+            ),
+            BlocProvider<UserDeviceConfigurationCubit>.value(
+              value: userConfigCubit,
+            ),
+            BlocProvider<GuiSettingsCubit>.value(value: guiSettingsCubit),
+          ],
+          child: const IntifaceCentralView(),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('bridges dark theme to legacy Theme.of(context)', (
+      tester,
+    ) async {
+      await pumpView(tester, themeModeSetting: 'dark');
+
+      final context = tester.element(find.byType(IntifaceCentralPage));
+      expect(legacy.Theme.of(context).brightness, Brightness.dark);
+    });
+
+    testWidgets('bridges light theme to legacy Theme.of(context)', (
+      tester,
+    ) async {
+      await pumpView(tester, themeModeSetting: 'light');
+
+      final context = tester.element(find.byType(IntifaceCentralPage));
+      expect(legacy.Theme.of(context).brightness, Brightness.light);
+    });
   });
 }
