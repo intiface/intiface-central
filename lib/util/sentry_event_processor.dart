@@ -32,6 +32,30 @@ String _signature(SentryEvent event, SentryException exception) {
   ]).replaceAll(_uuid, '<uuid>').replaceAll(_address, '<address>');
 }
 
+Future<void> initializeReporting(
+  SharedPreferences preferences,
+  String version,
+  List<bool Function(SentryEvent, {Hint? hint})> processors, {
+  Future<void> Function(void Function(SentryOptions)) startFlutter =
+      SentryFlutter.init,
+  Future<void> Function(void Function(SentryOptions)) startDart = Sentry.init,
+}) async {
+  void configure(SentryOptions options) {
+    options.dsn = const String.fromEnvironment('SENTRY_DSN');
+    options.release = 'intiface_central@$version';
+    options.tracesSampleRate = 0.0;
+    configureSentryEvents(options, preferences, processors);
+  }
+
+  // The platform SDK sends native crashes independently of Dart's beforeSend.
+  // Keep only the Dart transport for explicit log submissions without consent.
+  if (preferences.get('crashReporting2') == true) {
+    await startFlutter(configure);
+  } else {
+    await startDart(configure);
+  }
+}
+
 void configureSentryEvents(
   SentryOptions options,
   SharedPreferences preferences,

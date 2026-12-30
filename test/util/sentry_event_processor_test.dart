@@ -39,6 +39,28 @@ void main() {
   Future<SentryEvent?> send(SentryEvent event) async =>
       options.beforeSend!(event, Hint());
 
+  test('only initialises the platform SDK with consent', () async {
+    final modes = <String>[];
+    Future<void> start() => initializeReporting(
+      prefs,
+      '1.0',
+      processors,
+      startFlutter: (_) async {
+        modes.add('flutter');
+      },
+      startDart: (_) async {
+        modes.add('dart');
+      },
+    );
+    await prefs.remove('crashReporting2');
+    await start();
+    await prefs.setBool('crashReporting2', true);
+    await start();
+    await prefs.setBool('crashReporting2', false);
+    await start();
+    expect(modes, ['dart', 'flutter', 'dart']);
+  });
+
   setUp(() async {
     now = Duration.zero;
     processors.clear();

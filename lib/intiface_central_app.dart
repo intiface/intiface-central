@@ -39,6 +39,8 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:pubspec_parse/pubspec_parse.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:sentry/sentry_io.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'util/sentry_event_processor.dart';
 import 'package:tray_manager/tray_manager.dart' hide Image;
 import 'package:window_manager/window_manager.dart';
 import 'package:intiface_central/src/rust/frb_generated.dart';
@@ -375,13 +377,11 @@ class IntifaceCentralApp extends StatelessWidget {
       configCubit.currentDeviceConfigEtag,
     );
 
-    // Set up attachments to be sent with sentry events.
-    if (options.initializeSentry && configCubit.canUseCrashReporting) {
-      logInfo("Sentry URL set, crash and log reporting available.");
+    Future<void> attachLogs() async {
       final dir = Directory(IntifacePaths.logPath.path);
       logInfo(IntifacePaths.logPath.path);
       var entities = (await dir.list().toList()).whereType<File>();
-      Sentry.configureScope((scope) {
+      await Sentry.configureScope((scope) {
         scope.clearAttachments();
         final logAttachments = entities.map(
           (e) => IoSentryAttachment.fromFile(e),
@@ -394,6 +394,10 @@ class IntifaceCentralApp extends StatelessWidget {
         }
         scope.addAttachment(userConfigAttachment);
       });
+    }
+
+    if (options.initializeSentry && configCubit.canUseCrashReporting) {
+      await attachLogs();
     } else if (!options.initializeSentry) {
       logInfo("Sentry initialization skipped by bootstrap options.");
     } else {
@@ -690,7 +694,24 @@ class IntifaceCentralApp extends StatelessWidget {
         }
       }
 
-      configCubit.onCrashReportingChanged = updateNativeReporting;
+      final preferences = await SharedPreferences.getInstance();
+      var changes = Future<void>.value();
+      configCubit.onCrashReportingChanged = (allowed) {
+        unawaited(updateNativeReporting(allowed));
+        changes = changes
+            .then((_) async {
+              await Sentry.close();
+              await initializeReporting(
+                preferences,
+                packageVersion,
+                eventProcessors,
+              );
+              await attachLogs();
+            })
+            .catchError((Object error, StackTrace stack) {
+              logError('Failed to update crash reporting', error, stack);
+            });
+      };
       await updateNativeReporting(configCubit.crashReporting);
     }
 
