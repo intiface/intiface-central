@@ -3,12 +3,33 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intiface_central/bloc/configuration/intiface_configuration_cubit.dart';
 import 'package:intiface_central/bloc/util/navigation_cubit.dart';
 import 'package:intiface_central/util/intiface_util.dart';
-import 'package:flutter_settings_ui/flutter_settings_ui.dart';
+import 'package:intiface_central/widget/settings_section_card.dart';
 
-class SettingsAppWidget extends AbstractSettingsSection {
+class SettingsAppWidget extends StatelessWidget {
   final IntifaceConfigurationCubit cubit;
 
   const SettingsAppWidget({super.key, required this.cubit});
+
+  Widget _navigationTrailing(BuildContext context, String value) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 200),
+          child: Text(
+            value,
+            overflow: TextOverflow.ellipsis,
+            maxLines: 1,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        const Icon(Icons.chevron_right),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,13 +43,14 @@ class SettingsAppWidget extends AbstractSettingsSection {
       "both": "Tray + Taskbar",
       "tray_only": "Tray Only",
     };
-    var appSettingsTiles = <AbstractSettingsTile>[
-      SettingsTile.navigation(
-        title: _settingsText("Theme"),
-        value: _settingsText(
+    var appSettingsTiles = <Widget>[
+      ListTile(
+        title: const Text("Theme"),
+        trailing: _navigationTrailing(
+          context,
           themeModeLabels[cubit.themeModeSetting] ?? "System",
         ),
-        onPressed: (context) {
+        onTap: () {
           showDialog<String>(
             context: context,
             builder: (context) => SimpleDialog(
@@ -59,35 +81,36 @@ class SettingsAppWidget extends AbstractSettingsSection {
           );
         },
       ),
-      SettingsTile.switchTile(
-        initialValue: cubit.useSideNavigationBar,
-        onToggle: (value) => cubit.useSideNavigationBar = value,
-        title: _settingsText("Side Navigation Bar"),
+      SwitchListTile(
+        value: cubit.useSideNavigationBar,
+        onChanged: (value) => cubit.useSideNavigationBar = value,
+        title: const Text("Side Navigation Bar"),
       ),
       if (isDesktop()) ...[
-        SettingsTile.switchTile(
-          initialValue: cubit.restoreWindowLocation,
-          onToggle: (value) => cubit.restoreWindowLocation = value,
-          title: _settingsText("Restore Window Location on Start"),
+        SwitchListTile(
+          value: cubit.restoreWindowLocation,
+          onChanged: (value) => cubit.restoreWindowLocation = value,
+          title: const Text("Restore Window Location on Start"),
         ),
-        SettingsTile.switchTile(
-          initialValue: cubit.startMinimized,
-          onToggle: (value) => cubit.startMinimized = value,
-          title: _settingsText("Start Minimized"),
+        SwitchListTile(
+          value: cubit.startMinimized,
+          onChanged: (value) => cubit.startMinimized = value,
+          title: const Text("Start Minimized"),
         ),
-        SettingsTile.switchTile(
-          initialValue: cubit.useDiscordRichPresence,
-          onToggle: (value) => cubit.useDiscordRichPresence = value,
-          title: _settingsText("Enable Discord Rich Presence"),
+        SwitchListTile(
+          value: cubit.useDiscordRichPresence,
+          onChanged: (value) => cubit.useDiscordRichPresence = value,
+          title: const Text("Enable Discord Rich Presence"),
         ),
       ],
       if (supportsTray())
-        SettingsTile.navigation(
-          title: _settingsText("System Tray Icon"),
-          value: _settingsText(
+        ListTile(
+          title: const Text("System Tray Icon"),
+          trailing: _navigationTrailing(
+            context,
             trayIconModeLabels[cubit.trayIconMode] ?? "Tray + Taskbar",
           ),
-          onPressed: (context) {
+          onTap: () {
             showDialog<String>(
               context: context,
               builder: (context) => SimpleDialog(
@@ -118,36 +141,28 @@ class SettingsAppWidget extends AbstractSettingsSection {
             );
           },
         ),
-      SettingsTile.switchTile(
-        initialValue: cubit.checkForUpdateOnStart,
-        onToggle: (value) => cubit.checkForUpdateOnStart = value,
-        title: _settingsText(
-          "Check For Updates when Intiface Central Launches",
-        ),
+      SwitchListTile(
+        value: cubit.checkForUpdateOnStart,
+        onChanged: (value) => cubit.checkForUpdateOnStart = value,
+        title: const Text("Check For Updates when Intiface Central Launches"),
       ),
-      SettingsTile.switchTile(
-        initialValue: cubit.crashReporting,
-        onToggle: cubit.canUseCrashReporting
-            ? ((value) => cubit.crashReporting = value)
+      SwitchListTile(
+        value: cubit.crashReporting,
+        onChanged: cubit.canUseCrashReporting
+            ? (value) => cubit.crashReporting = value
             : null,
-        title: _settingsText("Crash Reporting"),
+        title: const Text("Crash Reporting"),
       ),
-      SettingsTile.navigation(
-        title: _settingsText("Send Logs to Developers"),
-        onPressed: (context) =>
-            BlocProvider.of<NavigationCubit>(context).goSendLogs(),
+      ListTile(
+        title: const Text("Send Logs to Developers"),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => BlocProvider.of<NavigationCubit>(context).goSendLogs(),
       ),
     ];
 
-    return SettingsSection(
-      title: _settingsText("App Settings"),
-      tiles: appSettingsTiles,
+    return SettingsSectionCard(
+      title: "App Settings",
+      children: appSettingsTiles,
     );
   }
-}
-
-const _settingsTextStyle = TextStyle(fontFamily: 'Roboto');
-
-Text _settingsText(String text) {
-  return Text(text, style: _settingsTextStyle);
 }

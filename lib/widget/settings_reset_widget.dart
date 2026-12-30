@@ -3,10 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intiface_central/bloc/util/app_reset_cubit.dart';
 import 'package:intiface_central/bloc/configuration/intiface_configuration_cubit.dart';
 import 'package:intiface_central/util/intiface_util.dart';
+import 'package:intiface_central/widget/settings_section_card.dart';
 import 'package:loggy/loggy.dart';
-import 'package:flutter_settings_ui/flutter_settings_ui.dart';
 
-class SettingsResetWidget extends AbstractSettingsSection with UiLoggy {
+class SettingsResetWidget extends StatelessWidget with UiLoggy {
   final IntifaceConfigurationCubit cubit;
   final bool engineIsRunning;
 
@@ -61,12 +61,14 @@ class SettingsResetWidget extends AbstractSettingsSection with UiLoggy {
 
   @override
   Widget build(BuildContext context) {
-    return SettingsSection(
-      title: _settingsText("Reset Application"),
-      tiles: [
-        SettingsTile.navigation(
-          onPressed: !engineIsRunning
-              ? (context) {
+    return SettingsSectionCard(
+      title: "Reset Application",
+      children: [
+        ListTile(
+          enabled: !engineIsRunning,
+          trailing: const Icon(Icons.chevron_right),
+          onTap: !engineIsRunning
+              ? () {
                   _showResetDialog(
                     context,
                     title: 'Reset User Device Configuration',
@@ -84,11 +86,13 @@ class SettingsResetWidget extends AbstractSettingsSection with UiLoggy {
                   );
                 }
               : null,
-          title: _settingsText("Reset User Device Configuration"),
+          title: const Text("Reset User Device Configuration"),
         ),
-        SettingsTile.navigation(
-          onPressed: !engineIsRunning
-              ? (context) {
+        ListTile(
+          enabled: !engineIsRunning,
+          trailing: const Icon(Icons.chevron_right),
+          onTap: !engineIsRunning
+              ? () {
                   _showResetDialog(
                     context,
                     title: 'Reset Application to Defaults',
@@ -113,15 +117,9 @@ class SettingsResetWidget extends AbstractSettingsSection with UiLoggy {
                   );
                 }
               : null,
-          title: _settingsText("Reset Application Configuration"),
+          title: const Text("Reset Application Configuration"),
         ),
       ],
     );
   }
-}
-
-const _settingsTextStyle = TextStyle(fontFamily: 'Roboto');
-
-Text _settingsText(String text) {
-  return Text(text, style: _settingsTextStyle);
 }

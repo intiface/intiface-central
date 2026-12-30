@@ -43,7 +43,6 @@ dependencies:
   screen_retriever: ^0.4.2
   sentry_flutter: ^10.10.0
   sentry: ^10.10.0
-  flutter_settings_ui: ^3.0.1
   shared_preferences: ^2.5.4
   url_launcher: ^6.3.2
   version: ^3.0.2

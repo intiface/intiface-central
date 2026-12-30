@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intiface_central/widget/feature_range_slider.dart';
-import 'package:flutter_settings_ui/flutter_settings_ui.dart';
+import 'package:intiface_central/widget/settings_section_card.dart';
 import 'package:intiface_central/bloc/device/device_cubit.dart';
 import 'package:intiface_central/bloc/device/device_input_cubit.dart';
 import 'package:intiface_central/bloc/device/device_output_cubit.dart';
@@ -17,12 +17,6 @@ import 'package:intiface_central/widget/expandable_card_widget.dart';
 import 'package:intiface_central/widget/observation_chart_widget.dart';
 import 'package:loggy/loggy.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
-
-const _settingsTextStyle = TextStyle(fontFamily: 'Roboto');
-
-Text _settingsText(String text) {
-  return Text(text, style: _settingsTextStyle);
-}
 
 typedef _EditDevice =
     Future<void> Function(
@@ -317,62 +311,81 @@ class _DeviceConfigSection extends StatelessWidget {
     required this.engineRunning,
   });
 
+  Widget _navigationTrailing(BuildContext context, String value) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (value.isNotEmpty) ...[
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 200),
+            child: Text(
+              value,
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
+        const Icon(Icons.chevron_right),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final transparentBg = SettingsThemeData(
-      settingsListBackground: Colors.transparent,
-    );
-
-    return KeyedSubtree(
+    return Padding(
       key: DocsScreenshotKeys.deviceDetailConfiguration,
-      child: SettingsList(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        lightTheme: brightness == Brightness.light ? transparentBg : null,
-        darkTheme: brightness == Brightness.dark ? transparentBg : null,
-        sections: [
-          SettingsSection(
-            title: _settingsText('Configuration'),
-            tiles: [
-              SettingsTile.navigation(
-                enabled: !engineRunning,
-                title: _settingsText('Display Name'),
-                value: _settingsText(config.displayName ?? ''),
-                onPressed: (context) => _showDisplayNameDialog(context),
-              ),
-              SettingsTile.navigation(
-                enabled: !engineRunning,
-                title: _settingsText('Message Gap (ms)'),
-                value: _settingsText(
-                  config.messageGapMs?.toString() ?? 'Default',
-                ),
-                onPressed: (context) => _showMessageGapDialog(context),
-              ),
-              SettingsTile.switchTile(
-                enabled: !engineRunning,
-                initialValue: !config.deny,
-                onToggle: (value) async {
-                  await edit(
-                    (cubit, id, def) => cubit.updateDeviceDeny(id, def, !value),
-                  );
-                },
-                title: _settingsText('Connect to this device'),
-              ),
-              SettingsTile.switchTile(
-                enabled: !engineRunning,
-                initialValue: config.allow,
-                onToggle: (value) async {
-                  await edit(
-                    (cubit, id, def) => cubit.updateDeviceAllow(id, def, value),
-                  );
-                },
-                title: _settingsText('Only connect to this device'),
-                description: _settingsText(
-                  'When enabled, only devices with this flag will connect',
-                ),
-              ),
-            ],
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: SettingsSectionCard(
+        title: 'Configuration',
+        margin: EdgeInsets.zero,
+        children: [
+          ListTile(
+            enabled: !engineRunning,
+            title: const Text('Display Name'),
+            trailing: _navigationTrailing(context, config.displayName ?? ''),
+            onTap: !engineRunning
+                ? () => _showDisplayNameDialog(context)
+                : null,
+          ),
+          ListTile(
+            enabled: !engineRunning,
+            title: const Text('Message Gap (ms)'),
+            trailing: _navigationTrailing(
+              context,
+              config.messageGapMs?.toString() ?? 'Default',
+            ),
+            onTap: !engineRunning ? () => _showMessageGapDialog(context) : null,
+          ),
+          SwitchListTile(
+            value: !config.deny,
+            onChanged: !engineRunning
+                ? (value) async {
+                    await edit(
+                      (cubit, id, def) =>
+                          cubit.updateDeviceDeny(id, def, !value),
+                    );
+                  }
+                : null,
+            title: const Text('Connect to this device'),
+          ),
+          SwitchListTile(
+            value: config.allow,
+            onChanged: !engineRunning
+                ? (value) async {
+                    await edit(
+                      (cubit, id, def) =>
+                          cubit.updateDeviceAllow(id, def, value),
+                    );
+                  }
+                : null,
+            title: const Text('Only connect to this device'),
+            subtitle: const Text(
+              'When enabled, only devices with this flag will connect',
+            ),
           ),
         ],
       ),

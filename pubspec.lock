@@ -456,14 +456,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.13.0"
-  flutter_settings_ui:
-    dependency: "direct main"
-    description:
-      name: flutter_settings_ui
-      sha256: c5a5d3f4ba64d0bc354df43aa67262091be4340f6801571ab1df556c735578be
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.1.0"
   flutter_spinkit:
     dependency: "direct main"
     description:

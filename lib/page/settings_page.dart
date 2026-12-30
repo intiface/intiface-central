@@ -4,10 +4,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intiface_central/bloc/configuration/intiface_configuration_cubit.dart';
 import 'package:intiface_central/bloc/engine/engine_control_bloc.dart';
 import 'package:intiface_central/bloc/util/navigation_cubit.dart';
-import 'package:flutter_settings_ui/flutter_settings_ui.dart';
-import 'package:intiface_central/widget/settings_version_widget.dart';
 import 'package:intiface_central/widget/settings_app_widget.dart';
 import 'package:intiface_central/widget/settings_reset_widget.dart';
+import 'package:intiface_central/widget/settings_section_card.dart';
+import 'package:intiface_central/widget/settings_version_widget.dart';
 import 'package:intiface_central/util/intiface_util.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -18,17 +18,17 @@ class SettingPage extends StatelessWidget {
   Widget build(BuildContext context) {
     var cubit = context.watch<IntifaceConfigurationCubit>();
     var engineIsRunning = context.watch<EngineControlBloc>().isRunning;
-    List<AbstractSettingsSection> tiles = [];
+    List<Widget> sections = [];
 
     if (!cubit.useSideNavigationBar) {
-      tiles.add(
-        SettingsSection(
-          tiles: [
-            SettingsTile(
+      sections.add(
+        SettingsSectionCard(
+          children: [
+            ListTile(
               title: Center(
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.help_outline),
-                  label: _settingsText("Help / About"),
+                  label: const Text("Help / About"),
                   onPressed: () {
                     BlocProvider.of<NavigationCubit>(context).goAbout();
                   },
@@ -40,22 +40,22 @@ class SettingPage extends StatelessWidget {
       );
     }
 
-    tiles.addAll([
+    sections.addAll([
       SettingsVersionWidget(cubit: cubit, engineIsRunning: engineIsRunning),
       SettingsAppWidget(cubit: cubit),
-      SettingsSection(
-        title: _settingsText("Experimental Features"),
-        tiles: [
-          SettingsTile.switchTile(
-            initialValue: cubit.allowExperimentalRestServer,
-            onToggle: (value) => cubit.allowExperimentalRestServer = value,
-            title: _settingsText("REST Server"),
+      SettingsSectionCard(
+        title: "Experimental Features",
+        children: [
+          SwitchListTile(
+            value: cubit.allowExperimentalRestServer,
+            onChanged: (value) => cubit.allowExperimentalRestServer = value,
+            title: const Text("REST Server"),
           ),
           if (isDesktop())
-            SettingsTile.switchTile(
-              initialValue: cubit.usePrereleaseVersion,
-              onToggle: (value) => cubit.usePrereleaseVersion = value,
-              title: _settingsText("Use Prerelease (Beta) Version"),
+            SwitchListTile(
+              value: cubit.usePrereleaseVersion,
+              onChanged: (value) => cubit.usePrereleaseVersion = value,
+              title: const Text("Use Prerelease (Beta) Version"),
             ),
         ],
       ),
@@ -63,45 +63,47 @@ class SettingPage extends StatelessWidget {
     ]);
 
     if (Platform.isAndroid || Platform.isIOS) {
-      tiles.add(
-        SettingsSection(
-          title: _settingsText("Advanced Mobile Settings"),
-          tiles: [
-            SettingsTile.switchTile(
-              enabled: !engineIsRunning,
-              initialValue: cubit.useForegroundProcess,
-              onToggle: (value) {
-                cubit.useForegroundProcess = value;
-                showDialog<void>(
-                  context: context,
-                  barrierDismissible: false,
-                  builder: (BuildContext context) {
-                    return AlertDialog(
-                      title: const Text('App needs restart'),
-                      content: const SingleChildScrollView(
-                        child: ListBody(
-                          children: <Widget>[
-                            Text(
-                              'Changing to/from foregrounding requires an app restart. Please close and reopen the application to use foregrounding.',
+      sections.add(
+        SettingsSectionCard(
+          title: "Advanced Mobile Settings",
+          children: [
+            SwitchListTile(
+              value: cubit.useForegroundProcess,
+              onChanged: !engineIsRunning
+                  ? (value) {
+                      cubit.useForegroundProcess = value;
+                      showDialog<void>(
+                        context: context,
+                        barrierDismissible: false,
+                        builder: (BuildContext context) {
+                          return AlertDialog(
+                            title: const Text('App needs restart'),
+                            content: const SingleChildScrollView(
+                              child: ListBody(
+                                children: <Widget>[
+                                  Text(
+                                    'Changing to/from foregrounding requires an app restart. Please close and reopen the application to use foregrounding.',
+                                  ),
+                                ],
+                              ),
                             ),
-                          ],
-                        ),
-                      ),
-                      actions: <Widget>[
-                        TextButton(
-                          child: const Text('Ok'),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ],
-                    );
-                  },
-                );
-              },
-              title: _settingsText("Use Foreground Process"),
+                            actions: <Widget>[
+                              TextButton(
+                                child: const Text('Ok'),
+                                onPressed: () => Navigator.of(context).pop(),
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                    }
+                  : null,
+              title: const Text("Use Foreground Process"),
             ),
-            SettingsTile.navigation(
-              title: _settingsText("Request Bluetooth Permissions"),
-              onPressed: (context) async {
+            ListTile(
+              title: const Text("Request Bluetooth Permissions"),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
                 bool allGranted;
                 bool anyPermanentlyDenied;
                 if (Platform.isAndroid) {
@@ -146,27 +148,28 @@ class SettingPage extends StatelessWidget {
       );
     }
 
-    List<Widget> widgets = [
-      Expanded(child: SettingsList(sections: tiles, shrinkWrap: true)),
-    ];
-
-    if (engineIsRunning) {
-      widgets.add(
-        const Text(
-          "Some settings may be unavailable while server is running.",
-          style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-        ),
-      );
-    }
-
-    // SettingsList apparently handles its own scrolling, so do not try wrapping this in scroll views or
-    // list views. It will work on desktop and break on mobile.
-    return Expanded(child: Column(children: widgets));
+    return Expanded(
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: sections,
+            ),
+          ),
+          if (engineIsRunning)
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: Text(
+                "Some settings may be unavailable while server is running.",
+                style: TextStyle(
+                  color: Colors.red,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
-}
-
-const _settingsTextStyle = TextStyle(fontFamily: 'Roboto');
-
-Text _settingsText(String text) {
-  return Text(text, style: _settingsTextStyle);
 }

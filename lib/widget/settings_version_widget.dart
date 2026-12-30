@@ -5,11 +5,10 @@ import 'package:intiface_central/bloc/update/github_update_provider.dart';
 import 'package:intiface_central/bloc/configuration/intiface_configuration_cubit.dart';
 import 'package:intiface_central/util/intiface_util.dart';
 import 'package:intiface_central/bloc/update/update_bloc.dart';
-import 'package:flutter_settings_ui/flutter_settings_ui.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 
-class SettingsVersionWidget extends AbstractSettingsSection {
+class SettingsVersionWidget extends StatelessWidget {
   final IntifaceConfigurationCubit cubit;
   final bool engineIsRunning;
 
@@ -159,7 +158,8 @@ class SettingsVersionWidget extends AbstractSettingsSection {
             Center(
               child: OutlinedButton(
                 onPressed: !engineIsRunning
-                    ? () => BlocProvider.of<UpdateBloc>(context).add(RunUpdate())
+                    ? () =>
+                          BlocProvider.of<UpdateBloc>(context).add(RunUpdate())
                     : null,
                 child: isDesktop()
                     ? const Text("Check For App and Config Updates")

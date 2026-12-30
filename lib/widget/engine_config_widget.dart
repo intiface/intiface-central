@@ -9,7 +9,7 @@ import 'package:intiface_central/bloc/engine/engine_control_bloc.dart';
 import 'package:intiface_central/bloc/util/gui_settings_cubit.dart';
 import 'package:intiface_central/util/docs_screenshot_keys.dart';
 import 'package:intiface_central/util/intiface_util.dart';
-import 'package:flutter_settings_ui/flutter_settings_ui.dart';
+import 'package:intiface_central/widget/settings_section_card.dart';
 
 class EngineConfigWidget extends StatefulWidget {
   const EngineConfigWidget({super.key});
@@ -21,6 +21,30 @@ class EngineConfigWidget extends StatefulWidget {
 class _EngineConfigWidgetState extends State<EngineConfigWidget> {
   late TextEditingController _serverNameController;
   late TextEditingController _websocketPortController;
+
+  Widget _navigationTrailing(BuildContext context, String value) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (value.isNotEmpty) ...[
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 200),
+            child: Text(
+              value,
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
+        const Icon(Icons.chevron_right),
+      ],
+    );
+  }
+
   Future<void> _showDeprecationDialog(
     BuildContext context,
     String title,
@@ -93,152 +117,162 @@ class _EngineConfigWidgetState extends State<EngineConfigWidget> {
     var guiSettingsCubit = context.watch<GuiSettingsCubit>();
 
     var engineIsRunning = BlocProvider.of<EngineControlBloc>(context).isRunning;
-    List<AbstractSettingsSection> tiles = [];
-
-    tiles.addAll([
-      SettingsSection(
-        title: _settingsText("Server Settings"),
-        tiles: [
+    List<Widget> sections = [
+      SettingsSectionCard(
+        title: "Server Settings",
+        children: [
           // Turn this off until we know the server is mostly stable, or have a way to handle crash on startup
           // gracefully.
-          SettingsTile.switchTile(
-            enabled: !engineIsRunning,
-            initialValue: cubit.startServerOnStartup,
-            onToggle: (value) => cubit.startServerOnStartup = value,
-            title: _settingsText("Start Server when Intiface Central Launches"),
+          SwitchListTile(
+            value: cubit.startServerOnStartup,
+            onChanged: !engineIsRunning
+                ? (value) => cubit.startServerOnStartup = value
+                : null,
+            title: const Text("Start Server when Intiface Central Launches"),
           ),
-          SettingsTile.navigation(
+          ListTile(
             enabled: !engineIsRunning,
-            title: _settingsText("Server Name"),
-            value: _settingsText(cubit.serverName),
-            onPressed: (context) {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Server Name'),
-                  content: TextField(
-                    controller: _serverNameController,
-                    onSubmitted: (value) {
-                      cubit.serverName = value;
-                      Navigator.pop(context);
-                    },
-                    decoration: const InputDecoration(
-                      hintText: "Server Name Entry",
-                    ),
-                  ),
-                  actions: <Widget>[
-                    TextButton(
-                      onPressed: () => Navigator.pop(context, 'Cancel'),
-                      child: const Text('Cancel'),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        cubit.serverName = _serverNameController.text;
-                        Navigator.pop(context);
-                      },
-                      child: const Text('OK'),
-                    ),
-                  ],
-                ),
-              );
-            },
+            title: const Text("Server Name"),
+            trailing: _navigationTrailing(context, cubit.serverName),
+            onTap: !engineIsRunning
+                ? () {
+                    _serverNameController.text = cubit.serverName;
+                    showDialog(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text('Server Name'),
+                        content: TextField(
+                          controller: _serverNameController,
+                          onSubmitted: (value) {
+                            cubit.serverName = value;
+                            Navigator.pop(context);
+                          },
+                          decoration: const InputDecoration(
+                            hintText: "Server Name Entry",
+                          ),
+                        ),
+                        actions: <Widget>[
+                          TextButton(
+                            onPressed: () => Navigator.pop(context, 'Cancel'),
+                            child: const Text('Cancel'),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              cubit.serverName = _serverNameController.text;
+                              Navigator.pop(context);
+                            },
+                            child: const Text('OK'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                : null,
           ),
-          SettingsTile.navigation(
+          ListTile(
             enabled: !engineIsRunning,
-            title: _settingsText("Server Port"),
-            value: _settingsText(cubit.websocketServerPort.toString()),
-            onPressed: (context) {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Server Port'),
-                  content: TextField(
-                    keyboardType: TextInputType.number,
-                    controller: _websocketPortController,
-                    inputFormatters: <TextInputFormatter>[
-                      FilteringTextInputFormatter.digitsOnly,
-                    ],
-                    onSubmitted: (value) {
-                      var newPort = int.tryParse(value);
-                      if (newPort != null &&
-                          newPort > 1024 &&
-                          newPort < 65536) {
-                        cubit.websocketServerPort = newPort;
-                      }
-                      Navigator.pop(context);
-                    },
-                    decoration: const InputDecoration(
-                      hintText: "Server Port Entry",
-                    ),
-                  ),
-                  actions: <Widget>[
-                    TextButton(
-                      onPressed: () => Navigator.pop(context, 'Cancel'),
-                      child: const Text('Cancel'),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        var newPort = int.tryParse(
-                          _websocketPortController.text,
-                        );
-                        if (newPort != null &&
-                            newPort > 1024 &&
-                            newPort < 65536) {
-                          cubit.websocketServerPort = newPort;
-                        }
-                        Navigator.pop(context);
-                      },
-                      child: const Text('OK'),
-                    ),
-                  ],
-                ),
-              );
-            },
+            title: const Text("Server Port"),
+            trailing: _navigationTrailing(
+              context,
+              cubit.websocketServerPort.toString(),
+            ),
+            onTap: !engineIsRunning
+                ? () {
+                    _websocketPortController.text = cubit.websocketServerPort
+                        .toString();
+                    showDialog(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text('Server Port'),
+                        content: TextField(
+                          keyboardType: TextInputType.number,
+                          controller: _websocketPortController,
+                          inputFormatters: <TextInputFormatter>[
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          onSubmitted: (value) {
+                            var newPort = int.tryParse(value);
+                            if (newPort != null &&
+                                newPort > 1024 &&
+                                newPort < 65536) {
+                              cubit.websocketServerPort = newPort;
+                            }
+                            Navigator.pop(context);
+                          },
+                          decoration: const InputDecoration(
+                            hintText: "Server Port Entry",
+                          ),
+                        ),
+                        actions: <Widget>[
+                          TextButton(
+                            onPressed: () => Navigator.pop(context, 'Cancel'),
+                            child: const Text('Cancel'),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              var newPort = int.tryParse(
+                                _websocketPortController.text,
+                              );
+                              if (newPort != null &&
+                                  newPort > 1024 &&
+                                  newPort < 65536) {
+                                cubit.websocketServerPort = newPort;
+                              }
+                              Navigator.pop(context);
+                            },
+                            child: const Text('OK'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                : null,
           ),
-          SettingsTile.switchTile(
-            enabled: !engineIsRunning,
-            initialValue: cubit.websocketServerAllInterfaces,
-            onToggle: (value) => cubit.websocketServerAllInterfaces = value,
-            title: _settingsText("Listen on all network interfaces"),
+          SwitchListTile(
+            value: cubit.websocketServerAllInterfaces,
+            onChanged: !engineIsRunning
+                ? (value) => cubit.websocketServerAllInterfaces = value
+                : null,
+            title: const Text("Listen on all network interfaces"),
           ),
         ],
       ),
-    ]);
+    ];
 
-    List<AbstractSettingsTile> deviceSettings = [
-      SettingsTile.switchTile(
-        enabled: !engineIsRunning,
-        initialValue: cubit.useBluetoothLE,
-        onToggle: (value) => cubit.useBluetoothLE = value,
-        title: _settingsText("Bluetooth LE"),
+    List<Widget> deviceSettings = [
+      SwitchListTile(
+        value: cubit.useBluetoothLE,
+        onChanged: !engineIsRunning
+            ? (value) => cubit.useBluetoothLE = value
+            : null,
+        title: const Text("Bluetooth LE"),
       ),
     ];
     if (isDesktop()) {
       deviceSettings.addAll([
-        SettingsTile.switchTile(
-          enabled: !engineIsRunning,
-          initialValue: cubit.useSdlGamepad,
-          onToggle: (value) => cubit.useSdlGamepad = value,
-          title: _settingsText("Gamepads (SDL)"),
+        SwitchListTile(
+          value: cubit.useSdlGamepad,
+          onChanged: !engineIsRunning
+              ? (value) => cubit.useSdlGamepad = value
+              : null,
+          title: const Text("Gamepads (SDL)"),
         ),
-      ]);
-
-      deviceSettings.addAll([
-        SettingsTile.switchTile(
-          enabled: !engineIsRunning,
-          initialValue: cubit.useLovenseConnectService,
-          onToggle: (value) {
-            cubit.useLovenseConnectService = value;
-            if (value) {
-              _showDeprecationDialog(
-                context,
-                "Lovense Connect Service Deprecated",
-                "The Lovense Connect Service is deprecated and will be removed in the next version of Intiface Central.",
-                "https://intiface.com/docs/intiface-central/brands/lovense/",
-              );
-            }
-          },
-          title: _settingsText("Lovense Connect Service (DEPRECATED)"),
+        SwitchListTile(
+          value: cubit.useLovenseConnectService,
+          onChanged: !engineIsRunning
+              ? (value) {
+                  cubit.useLovenseConnectService = value;
+                  if (value) {
+                    _showDeprecationDialog(
+                      context,
+                      "Lovense Connect Service Deprecated",
+                      "The Lovense Connect Service is deprecated and will be removed in the next version of Intiface Central.",
+                      "https://intiface.com/docs/intiface-central/brands/lovense/",
+                    );
+                  }
+                }
+              : null,
+          title: const Text("Lovense Connect Service (DEPRECATED)"),
         ),
       ]);
       // The Lovense HID dongle manager is unavailable on macOS; the engine
@@ -246,21 +280,22 @@ class _EngineConfigWidgetState extends State<EngineConfigWidget> {
       // crate there.
       if (!Platform.isMacOS) {
         deviceSettings.add(
-          SettingsTile.switchTile(
-            enabled: !engineIsRunning,
-            initialValue: cubit.useLovenseHIDDongle,
-            onToggle: (value) {
-              cubit.useLovenseHIDDongle = value;
-              if (value) {
-                _showDeprecationDialog(
-                  context,
-                  "Lovense USB Dongle Deprecated",
-                  "The Lovense USB Dongle device managers are deprecated and will be removed in the next version of Intiface Central.",
-                  "https://intiface.com/docs/intiface-central/brands/lovense/",
-                );
-              }
-            },
-            title: _settingsText(
+          SwitchListTile(
+            value: cubit.useLovenseHIDDongle,
+            onChanged: !engineIsRunning
+                ? (value) {
+                    cubit.useLovenseHIDDongle = value;
+                    if (value) {
+                      _showDeprecationDialog(
+                        context,
+                        "Lovense USB Dongle Deprecated",
+                        "The Lovense USB Dongle device managers are deprecated and will be removed in the next version of Intiface Central.",
+                        "https://intiface.com/docs/intiface-central/brands/lovense/",
+                      );
+                    }
+                  }
+                : null,
+            title: const Text(
               "Lovense USB Dongle (HID/White Circuit Board) (DEPRECATED)",
             ),
           ),
@@ -269,156 +304,158 @@ class _EngineConfigWidgetState extends State<EngineConfigWidget> {
     }
 
     deviceSettings.add(
-      SettingsTile(
-        title: _settingsText(
+      const ListTile(
+        title: Text(
           "Other Device Managers are in Advanced Settings Below",
           textAlign: TextAlign.center,
         ),
       ),
     );
 
-    tiles.add(
-      SettingsSection(
-        title: _settingsText("Device Managers"),
-        tiles: deviceSettings,
-      ),
+    sections.add(
+      SettingsSectionCard(title: "Device Managers", children: deviceSettings),
     );
 
     var expansionName = "advanced-settings";
-    var advancedSettingsTiles = [
-      SettingsTile.switchTile(
-        enabled: true,
-        initialValue: guiSettingsCubit.getExpansionValue(expansionName),
-        onToggle: (value) =>
+    var showAdvanced =
+        guiSettingsCubit.getExpansionValue(expansionName) ?? false;
+    var advancedSettingsTiles = <Widget>[
+      SwitchListTile(
+        value: showAdvanced,
+        onChanged: (value) =>
             guiSettingsCubit.setExpansionValue(expansionName, value),
-        title: _settingsText("Show Advanced/Experimental Settings"),
+        title: const Text("Show Advanced/Experimental Settings"),
       ),
     ];
 
-    if (guiSettingsCubit.getExpansionValue(expansionName) ?? false) {
+    if (showAdvanced) {
       advancedSettingsTiles.add(
-        SettingsTile.switchTile(
-          enabled: !engineIsRunning,
-          initialValue: cubit.broadcastServerMdns,
-          onToggle: (value) => cubit.broadcastServerMdns = value,
-          title: _settingsText("Broadcast Server Info via mDNS"),
+        SwitchListTile(
+          value: cubit.broadcastServerMdns,
+          onChanged: !engineIsRunning
+              ? (value) => cubit.broadcastServerMdns = value
+              : null,
+          title: const Text("Broadcast Server Info via mDNS"),
         ),
       );
       advancedSettingsTiles.add(
-        SettingsTile.navigation(
+        ListTile(
           enabled: !engineIsRunning,
-          title: _settingsText("mDNS Identifier Suffix (Optional)"),
-          value: _settingsText(cubit.mdnsSuffix),
-          onPressed: (context) {
-            showDialog(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('mDNS Suffix'),
-                content: TextField(
-                  controller: TextEditingController(text: cubit.mdnsSuffix),
-                  onSubmitted: (value) {
-                    cubit.mdnsSuffix = value;
-                    Navigator.pop(context);
-                  },
-                  decoration: const InputDecoration(
-                    hintText: "mDNS Suffix Entry",
-                  ),
-                ),
-              ),
-            );
-          },
+          title: const Text("mDNS Identifier Suffix (Optional)"),
+          trailing: _navigationTrailing(context, cubit.mdnsSuffix),
+          onTap: !engineIsRunning
+              ? () {
+                  showDialog(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('mDNS Suffix'),
+                      content: TextField(
+                        controller: TextEditingController(
+                          text: cubit.mdnsSuffix,
+                        ),
+                        onSubmitted: (value) {
+                          cubit.mdnsSuffix = value;
+                          Navigator.pop(context);
+                        },
+                        decoration: const InputDecoration(
+                          hintText: "mDNS Suffix Entry",
+                        ),
+                      ),
+                    ),
+                  );
+                }
+              : null,
         ),
       );
     }
 
-    var advancedSettings = SettingsSection(
-      title: _settingsText("Advanced/Experimental Settings"),
-      tiles: advancedSettingsTiles,
+    sections.add(
+      SettingsSectionCard(
+        title: "Advanced/Experimental Settings",
+        children: advancedSettingsTiles,
+      ),
     );
 
-    // Add the advanced settings tiles first, then the extra advanced sections after.
-    tiles.addAll([advancedSettings]);
-
-    var advancedManagers = [
-      SettingsTile.switchTile(
-        enabled: !engineIsRunning,
-        initialValue: cubit.useDeviceWebsocketServer,
-        onToggle: (value) => cubit.useDeviceWebsocketServer = value,
-        title: _settingsText("Device Websocket Server"),
+    var advancedManagers = <Widget>[
+      SwitchListTile(
+        value: cubit.useDeviceWebsocketServer,
+        onChanged: !engineIsRunning
+            ? (value) => cubit.useDeviceWebsocketServer = value
+            : null,
+        title: const Text("Device Websocket Server"),
       ),
-      SettingsTile.switchTile(
-        enabled: !engineIsRunning,
-        initialValue: cubit.useSimulatedDevices,
-        onToggle: (value) => cubit.useSimulatedDevices = value,
-        title: _settingsText("Simulated Devices"),
+      SwitchListTile(
+        value: cubit.useSimulatedDevices,
+        onChanged: !engineIsRunning
+            ? (value) => cubit.useSimulatedDevices = value
+            : null,
+        title: const Text("Simulated Devices"),
       ),
     ];
 
     if (!isMobile()) {
       advancedManagers.addAll([
-        SettingsTile.switchTile(
-          enabled: !engineIsRunning,
-          initialValue: cubit.useLovenseSerialDongle,
-          onToggle: (value) {
-            cubit.useLovenseSerialDongle = value;
-            if (value) {
-              _showDeprecationDialog(
-                context,
-                "Lovense USB Dongle Deprecated",
-                "The Lovense USB Dongle device managers are deprecated and will be removed in the next version of Intiface Central.",
-                "https://docs.intiface.com/deprecation/lovense-dongle",
-              );
-            }
-          },
-          title: _settingsText(
+        SwitchListTile(
+          value: cubit.useLovenseSerialDongle,
+          onChanged: !engineIsRunning
+              ? (value) {
+                  cubit.useLovenseSerialDongle = value;
+                  if (value) {
+                    _showDeprecationDialog(
+                      context,
+                      "Lovense USB Dongle Deprecated",
+                      "The Lovense USB Dongle device managers are deprecated and will be removed in the next version of Intiface Central.",
+                      "https://docs.intiface.com/deprecation/lovense-dongle",
+                    );
+                  }
+                }
+              : null,
+          title: const Text(
             "Lovense USB Dongle (Serial/Black Circuit Board) (DEPRECATED)",
           ),
         ),
-        SettingsTile.switchTile(
-          enabled: !engineIsRunning,
-          initialValue: cubit.useSerialPort,
-          onToggle: (value) => cubit.useSerialPort = value,
-          title: _settingsText("Serial Port"),
+        SwitchListTile(
+          value: cubit.useSerialPort,
+          onChanged: !engineIsRunning
+              ? (value) => cubit.useSerialPort = value
+              : null,
+          title: const Text("Serial Port"),
         ),
       ]);
     }
 
-    if (guiSettingsCubit.getExpansionValue(expansionName) ?? false) {
-      tiles.add(
-        SettingsSection(
-          title: _settingsText("Advanced Device Managers"),
-          tiles: advancedManagers,
+    if (showAdvanced) {
+      sections.add(
+        SettingsSectionCard(
+          title: "Advanced Device Managers",
+          children: advancedManagers,
         ),
       );
     }
 
-    List<Widget> widgets = [
-      Expanded(
-        child: SettingsList(
-          key: DocsScreenshotKeys.appModeSettingsBody,
-          shrinkWrap: true,
-          sections: tiles,
-        ),
+    return Expanded(
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              key: DocsScreenshotKeys.appModeSettingsBody,
+              padding: const EdgeInsets.all(16),
+              children: sections,
+            ),
+          ),
+          if (engineIsRunning)
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: Text(
+                "Some settings may be unavailable while server is running.",
+                style: TextStyle(
+                  color: Colors.red,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+        ],
       ),
-    ];
-
-    if (engineIsRunning) {
-      widgets.add(
-        const Text(
-          "Some settings may be unavailable while server is running.",
-          style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-        ),
-      );
-    }
-
-    // SettingsList apparently handles its own scrolling, so do not try wrapping this in scroll views or
-    // list views. It will work on desktop and break on mobile.
-    return Expanded(child: Column(children: widgets));
+    );
   }
-}
-
-const _settingsTextStyle = TextStyle(fontFamily: 'Roboto');
-
-Text _settingsText(String text, {TextAlign? textAlign}) {
-  return Text(text, textAlign: textAlign, style: _settingsTextStyle);
 }
