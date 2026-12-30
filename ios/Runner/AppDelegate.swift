@@ -4,7 +4,7 @@ import UserNotifications
 import flutter_foreground_task
 
 @main
-@objc class AppDelegate: FlutterAppDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let mdnsChannelName = "com.nonpolynomial.intiface_central/mdns_platform_service"
   private var mdnsMethodChannel: FlutterMethodChannel?
   private var mdnsPublisher: NetService?
@@ -13,10 +13,8 @@ import flutter_foreground_task
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    GeneratedPluginRegistrant.register(with: self)
     // here, Without this code the task will not work.
     SwiftFlutterForegroundTaskPlugin.setPluginRegistrantCallback(registerPlugins)
-    setupMdnsPlatformChannel()
     if #available(iOS 10.0, *) {
       UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
     }
@@ -24,23 +22,23 @@ import flutter_foreground_task
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    setupMdnsPlatformChannel(binaryMessenger: engineBridge.applicationRegistrar.messenger())
+  }
+
   override func applicationWillTerminate(_ application: UIApplication) {
     stopMdnsPublisher()
   }
 
-  private func setupMdnsPlatformChannel() {
+  private func setupMdnsPlatformChannel(binaryMessenger: FlutterBinaryMessenger) {
     guard mdnsMethodChannel == nil else {
-      return
-    }
-
-    guard let controller = window?.rootViewController as? FlutterViewController else {
-      NSLog("[mdns] unable to create method channel: missing FlutterViewController")
       return
     }
 
     let channel = FlutterMethodChannel(
       name: mdnsChannelName,
-      binaryMessenger: controller.binaryMessenger
+      binaryMessenger: binaryMessenger
     )
     channel.setMethodCallHandler { [weak self] call, result in
       guard let self = self else {
