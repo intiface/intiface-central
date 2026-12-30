@@ -32,17 +32,25 @@ class DiscordNotReadyState extends DiscordState {}
 
 class DiscordReadyState extends DiscordState {}
 
+typedef DiscordClientFactory = Client Function(String clientId);
+
 class DiscordBloc extends Bloc<DiscordEvent, DiscordState> {
-  final String _clientId = const String.fromEnvironment(
-    "DISCORD_CLIENT_ID",
-    defaultValue: "",
-  );
+  final String _clientId;
+  final DiscordClientFactory _clientFactory;
   final List<DeviceCubit> _devices = [];
 
   Client? _discordClient;
   DateTime? _startTime;
 
-  DiscordBloc() : super(DiscordNotReadyState()) {
+  DiscordBloc({
+    String clientId = const String.fromEnvironment(
+      "DISCORD_CLIENT_ID",
+      defaultValue: "",
+    ),
+    DiscordClientFactory? clientFactory,
+  }) : _clientId = clientId,
+       _clientFactory = clientFactory ?? ((id) => Client(clientId: id)),
+       super(DiscordNotReadyState()) {
     if (_clientId != "") {
       logInfo("Discord Rich Presence available, registering events.");
     } else {
@@ -58,7 +66,7 @@ class DiscordBloc extends Bloc<DiscordEvent, DiscordState> {
 
     if (event is DiscordEngineStartedEvent) {
       _startTime = DateTime.now();
-      final client = Client(clientId: _clientId);
+      final client = _clientFactory(_clientId);
       _discordClient = client;
 
       final connected = await _runDiscordOperation("connect", () async {
@@ -113,8 +121,12 @@ class DiscordBloc extends Bloc<DiscordEvent, DiscordState> {
     String details = "No toys connected.";
 
     if (connectedDevices.length == 1) {
-      DeviceCubit device = connectedDevices.first;
-      details = "${device.device?.name} connected.";
+      final device = connectedDevices.first.device;
+      final displayName = device?.displayName?.trim();
+      final deviceName = (displayName != null && displayName.isNotEmpty)
+          ? displayName
+          : device?.name;
+      details = "$deviceName connected.";
     }
 
     if (connectedDevices.length > 1) {
