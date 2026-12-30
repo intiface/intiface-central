@@ -73,7 +73,7 @@ case "$PLATFORM" in
     SYMBOL_PATHS=("build/windows/x64/runner/Release")
     ;;
   linux)
-    SYMBOL_PATHS=("build/linux/x64/release/bundle")
+    SYMBOL_PATHS=("build/linux/x64/release/bundle" "build/linux/arm64/release/bundle")
     ;;
   macos)
     SYMBOL_PATHS=("build/macos/archive/Intiface Central.xcarchive/dSYMs")
