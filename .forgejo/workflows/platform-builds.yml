@@ -476,6 +476,15 @@ jobs:
           if (Test-Path "$sdk\.git") {
             git -C $sdk fetch --depth 1 origin stable
             git -C $sdk reset --hard FETCH_HEAD
+            # Shallow `git fetch origin stable` does not auto-follow the release
+            # tag, leaving Flutter to fall back to the previous cached tag.
+            $head = (git -C $sdk rev-parse HEAD).Trim()
+            git -C $sdk ls-remote --tags origin | ForEach-Object {
+              if ($_ -match "^$head\s+refs/tags/(\d+\.\d+\.\d+)(?:\^\{\})?$") {
+                git -C $sdk tag -f $Matches[1] $head
+              }
+            }
+            Remove-Item -Force "$sdk\bin\cache\flutter.version.json" -ErrorAction SilentlyContinue
           } else {
             Remove-Item -Recurse -Force $sdk -ErrorAction SilentlyContinue
             git clone --depth 1 --branch stable https://github.com/flutter/flutter.git $sdk
