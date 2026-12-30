@@ -21,7 +21,7 @@ class DeviceCubit extends Cubit<DeviceState> {
   final Stream<DeviceOutputObservation> _observationStream;
 
   DeviceCubit(this._clientDevice, this._observationStream)
-      : super(DeviceStateInitial()) {
+    : super(DeviceStateInitial()) {
     setOnline(_clientDevice!);
   }
 
@@ -57,7 +57,7 @@ class DeviceCubit extends Cubit<DeviceState> {
         for (var input in feature.feature.input!.entries) {
           _inputs.add(
             InputReadBloc(
-              device,
+              feature,
               feature.feature.featureDescription,
               input.value.value,
               input.key,

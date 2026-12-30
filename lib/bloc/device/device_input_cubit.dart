@@ -1,5 +1,6 @@
 import 'package:bloc/bloc.dart';
 import 'package:buttplug/buttplug.dart';
+import 'package:loggy/loggy.dart';
 
 abstract class DeviceInputState {}
 
@@ -21,14 +22,14 @@ class DeviceSubscribeSensorEventUnsubscribe
     extends DeviceSubscribeSensorEvent {}
 
 abstract class DeviceInputBloc<T> extends Bloc<T, DeviceInputState> {
-  final ButtplugClientDevice _device;
+  final ButtplugClientDeviceFeature _feature;
   final String descriptor;
   final List<List<int>> sensorRange;
   final InputType inputType;
   int _currentData = 0;
 
   DeviceInputBloc(
-    this._device,
+    this._feature,
     this.descriptor,
     this.sensorRange,
     this.inputType,
@@ -39,17 +40,22 @@ abstract class DeviceInputBloc<T> extends Bloc<T, DeviceInputState> {
 
 class InputReadBloc extends DeviceInputBloc<DeviceInputReadEvent> {
   InputReadBloc(
-    super.device,
+    super.feature,
     super.descriptor,
     super.sensorRange,
     super.inputType,
   ) {
-    on<DeviceInputReadEvent>(((event, emit) async {
-      var newData = await _device.battery();
-      if (_currentData != newData) {
-        _currentData = newData;
-        return emit(DeviceInputStateUpdate(_currentData));
+    on<DeviceInputReadEvent>((event, emit) async {
+      try {
+        final reading = await _feature.readInput(inputType);
+        final newData = reading[inputType]?.value;
+        if (newData != null && _currentData != newData) {
+          _currentData = newData;
+          emit(DeviceInputStateUpdate(_currentData));
+        }
+      } catch (e) {
+        logWarning("Error reading input $inputType: $e");
       }
-    }));
+    });
   }
 }
