@@ -84,8 +84,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          export RUSTUP_HOME="$HOME/.rustup"
-          export CARGO_HOME="$HOME/.cargo"
+          export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+          export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 
           if [ ! -x "$CARGO_HOME/bin/rustup" ]; then
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
@@ -283,8 +283,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          export RUSTUP_HOME="$HOME/.rustup"
-          export CARGO_HOME="$HOME/.cargo"
+          export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+          export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 
           if [ ! -x "$CARGO_HOME/bin/rustup" ]; then
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
@@ -852,8 +852,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          export RUSTUP_HOME="$HOME/.rustup"
-          export CARGO_HOME="$HOME/.cargo"
+          export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+          export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 
           if [ ! -x "$CARGO_HOME/bin/rustup" ]; then
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
@@ -1140,8 +1140,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          export RUSTUP_HOME="$HOME/.rustup"
-          export CARGO_HOME="$HOME/.cargo"
+          export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+          export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 
           if [ ! -x "$CARGO_HOME/bin/rustup" ]; then
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
@@ -1338,8 +1338,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          export RUSTUP_HOME="$HOME/.rustup"
-          export CARGO_HOME="$HOME/.cargo"
+          export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+          export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 
           if [ ! -x "$CARGO_HOME/bin/rustup" ]; then
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
