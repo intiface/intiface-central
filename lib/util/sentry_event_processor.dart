@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:loggy/loggy.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -38,7 +39,8 @@ void configureSentryEvents(
   Duration Function()? now,
 }) {
   final limiter = RepeatEventLimiter(now: now);
-  options.beforeSend = (event, hint) {
+
+  SentryEvent? filterEvent(SentryEvent event, Hint hint) {
     final manual = event.tags?['ManualLogSubmit'] == 'true';
     // The configuration cubit updates this same in-memory cache synchronously.
     if (!manual && preferences.get('crashReporting2') != true) return null;
@@ -67,5 +69,15 @@ void configureSentryEvents(
       };
     }
     return event;
+  }
+
+  options.beforeSend = (event, hint) {
+    final filtered = filterEvent(event, hint);
+    if (filtered != null) {
+      logInfo(
+        'Sentry event submitted (ID: ${filtered.eventId}). Include this ID when reporting an issue.',
+      );
+    }
+    return filtered;
   };
 }

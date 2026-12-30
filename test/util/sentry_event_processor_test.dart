@@ -1,8 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intiface_central/util/repeat_event_limiter.dart';
 import 'package:intiface_central/util/sentry_event_processor.dart';
+import 'package:loggy/loggy.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _RecordingPrinter extends LoggyPrinter {
+  final records = <LogRecord>[];
+
+  @override
+  void onLog(LogRecord record) => records.add(record);
+}
 
 SentryEvent failure(
   String value, {
@@ -196,4 +204,45 @@ void main() {
       }
     },
   );
+
+  test('logs Sentry event ID when allowed and omits when dropped', () async {
+    final printer = _RecordingPrinter();
+    Loggy.initLoggy(logPrinter: printer);
+    addTearDown(() => Loggy.initLoggy(logPrinter: const DefaultPrinter()));
+
+    final allowedEvents = [
+      failure('crash'),
+      failure('manual', manual: 'true'),
+      failure('hang', mechanism: 'AppHang'),
+      SentryEvent(message: SentryMessage('msg')),
+    ];
+    for (final event in allowedEvents) {
+      printer.records.clear();
+      expect(await send(event), same(event));
+      expect(printer.records, hasLength(1));
+      expect(printer.records.single.level, LogLevel.info);
+      expect(
+        printer.records.single.message,
+        contains(event.eventId.toString()),
+      );
+    }
+
+    // Dropped by repeat limiter cooldown
+    printer.records.clear();
+    expect(await send(failure('crash')), isNull);
+    expect(printer.records, isEmpty);
+
+    // Dropped by processor
+    processors.add((event, {hint}) => false);
+    printer.records.clear();
+    expect(await send(failure('blocked by processor')), isNull);
+    expect(printer.records, isEmpty);
+    processors.clear();
+
+    // Dropped by disabled consent
+    await prefs.setBool('crashReporting2', false);
+    printer.records.clear();
+    expect(await send(failure('no consent')), isNull);
+    expect(printer.records, isEmpty);
+  });
 }
