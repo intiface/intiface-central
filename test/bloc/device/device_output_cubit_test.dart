@@ -208,6 +208,33 @@ void main() {
       },
     );
 
+    test('reconciles a late success after an earlier failure', () async {
+      final feature = _makeFeature(type: OutputType.vibrate);
+      final firstCompleter = Completer<void>();
+      final secondCompleter = Completer<void>();
+      var callCount = 0;
+      when(() => feature.runOutput(any())).thenAnswer((_) {
+        callCount++;
+        return callCount == 1 ? firstCompleter.future : secondCompleter.future;
+      });
+
+      final cubit = ValueOutputCubit(feature, OutputType.vibrate);
+      addTearDown(cubit.close);
+
+      final firstFuture = cubit.setValue(80);
+      final secondFuture = cubit.setValue(0);
+
+      secondCompleter.completeError(Exception('latest failure'));
+      await secondFuture;
+      expect(cubit.currentValue, 0);
+
+      firstCompleter.complete();
+      await firstFuture;
+
+      expect(cubit.currentValue, 80);
+      expect(printer.records, hasLength(1));
+    });
+
     test(
       'does not throw when closed before a failing command completes',
       () async {
@@ -319,6 +346,66 @@ void main() {
         expect(cubit.currentMax, 80);
       },
     );
+
+    test('reconciles late position success after an earlier failure', () async {
+      final feature = _makeFeature(
+        type: OutputType.hwPositionWithDuration,
+        maxSteps: 100,
+      );
+      final firstCompleter = Completer<void>();
+      final secondCompleter = Completer<void>();
+      var callCount = 0;
+      when(() => feature.runOutput(any())).thenAnswer((_) {
+        callCount++;
+        return callCount == 1 ? firstCompleter.future : secondCompleter.future;
+      });
+
+      final cubit = PositionWithDurationOutputCubit(feature);
+      addTearDown(cubit.close);
+
+      final firstFuture = cubit.setPosition(80, 100);
+      final secondFuture = cubit.setPosition(0, 20);
+
+      secondCompleter.completeError(Exception('latest position failure'));
+      await secondFuture;
+      expect(cubit.currentMin, 0);
+      expect(cubit.currentMax, 100);
+
+      firstCompleter.complete();
+      await firstFuture;
+
+      expect(cubit.currentMin, 80);
+      expect(cubit.currentMax, 100);
+    });
+
+    test('reconciles late duration success after an earlier failure', () async {
+      final feature = _makeFeature(
+        type: OutputType.hwPositionWithDuration,
+        maxSteps: 100,
+      );
+      final firstCompleter = Completer<void>();
+      final secondCompleter = Completer<void>();
+      var callCount = 0;
+      when(() => feature.runOutput(any())).thenAnswer((_) {
+        callCount++;
+        return callCount == 1 ? firstCompleter.future : secondCompleter.future;
+      });
+
+      final cubit = PositionWithDurationOutputCubit(feature);
+      addTearDown(cubit.close);
+
+      final firstFuture = cubit.duration(1200);
+      final secondFuture = cubit.duration(0);
+
+      secondCompleter.completeError(Exception('latest duration failure'));
+      await secondFuture;
+      expect(cubit.currentDuration, 3000);
+
+      firstCompleter.complete();
+      await firstFuture;
+
+      expect(cubit.currentDuration, 1200);
+    });
 
     test('duration succeeds and retains updated duration', () async {
       final feature = _makeFeature(

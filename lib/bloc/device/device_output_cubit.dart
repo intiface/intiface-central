@@ -31,6 +31,7 @@ class ValueOutputCubit extends DeviceOutputCubit {
   int _lastConfirmedValue = 0;
   int _commandGeneration = 0;
   int _lastConfirmedGeneration = 0;
+  bool _latestValuePending = false;
 
   ValueOutputCubit(super._feature, super._type);
 
@@ -39,6 +40,7 @@ class ValueOutputCubit extends DeviceOutputCubit {
       return;
     }
     final generation = ++_commandGeneration;
+    _latestValuePending = true;
     _currentValue = value;
     emit(DeviceOutputStateUpdate(_currentValue));
     try {
@@ -55,10 +57,13 @@ class ValueOutputCubit extends DeviceOutputCubit {
         e,
         st,
       );
-      if (!isClosed && generation == _commandGeneration) {
-        _currentValue = _lastConfirmedValue;
-        emit(DeviceOutputStateUpdate(_currentValue));
-      }
+    }
+    if (generation == _commandGeneration) _latestValuePending = false;
+    if (!isClosed &&
+        !_latestValuePending &&
+        _currentValue != _lastConfirmedValue) {
+      _currentValue = _lastConfirmedValue;
+      emit(DeviceOutputStateUpdate(_currentValue));
     }
   }
 }
@@ -75,6 +80,8 @@ class PositionWithDurationOutputCubit extends DeviceOutputCubit {
   int _durationGeneration = 0;
   int _lastConfirmedDurationGeneration = 0;
   int _oscillationGeneration = 0;
+  bool _latestPositionPending = false;
+  bool _latestDurationPending = false;
   bool _running = false;
   final Future<void> Function(Duration) _delay;
 
@@ -96,6 +103,7 @@ class PositionWithDurationOutputCubit extends DeviceOutputCubit {
       return;
     }
     final generation = ++_positionGeneration;
+    _latestPositionPending = true;
     _currentMin = min;
     _currentMax = max;
     emit(DeviceOutputStateUpdate(_currentValue));
@@ -117,11 +125,15 @@ class PositionWithDurationOutputCubit extends DeviceOutputCubit {
         e,
         st,
       );
-      if (!isClosed && generation == _positionGeneration) {
-        _currentMin = _lastConfirmedMin;
-        _currentMax = _lastConfirmedMax;
-        emit(DeviceOutputStateUpdate(_currentValue));
-      }
+    }
+    if (generation == _positionGeneration) _latestPositionPending = false;
+    if (!isClosed &&
+        !_latestPositionPending &&
+        (_currentMin != _lastConfirmedMin ||
+            _currentMax != _lastConfirmedMax)) {
+      _currentMin = _lastConfirmedMin;
+      _currentMax = _lastConfirmedMax;
+      emit(DeviceOutputStateUpdate(_currentValue));
     }
   }
 
@@ -130,6 +142,7 @@ class PositionWithDurationOutputCubit extends DeviceOutputCubit {
       return;
     }
     final generation = ++_durationGeneration;
+    _latestDurationPending = true;
     _currentDuration = duration;
     emit(DeviceOutputStateUpdate(_currentValue));
     try {
@@ -149,10 +162,13 @@ class PositionWithDurationOutputCubit extends DeviceOutputCubit {
         e,
         st,
       );
-      if (!isClosed && generation == _durationGeneration) {
-        _currentDuration = _lastConfirmedDuration;
-        emit(DeviceOutputStateUpdate(_currentValue));
-      }
+    }
+    if (generation == _durationGeneration) _latestDurationPending = false;
+    if (!isClosed &&
+        !_latestDurationPending &&
+        _currentDuration != _lastConfirmedDuration) {
+      _currentDuration = _lastConfirmedDuration;
+      emit(DeviceOutputStateUpdate(_currentValue));
     }
   }
 
