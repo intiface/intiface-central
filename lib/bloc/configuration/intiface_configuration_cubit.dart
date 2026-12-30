@@ -239,6 +239,7 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
       themeModeSetting = _prefs.getString("themeMode") ?? "system";
     }
     restoreWindowLocation = _prefs.getBool("restoreWindowLocation") ?? true;
+    windowMaximized = _prefs.getBool("windowMaximized") ?? false;
     useDiscordRichPresence = _prefs.getBool("useDiscordRichPresence") ?? false;
     trayIconMode = _prefs.getString("trayIconMode") ?? "both";
 
@@ -333,6 +334,11 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
   set restoreWindowLocation(bool value) {
     _prefs.setBool("restoreWindowLocation", value);
     emit(RestoreWindowLocation(value));
+  }
+
+  bool get windowMaximized => _prefs.getBool("windowMaximized") ?? false;
+  set windowMaximized(bool value) {
+    _prefs.setBool("windowMaximized", value);
   }
 
   String get trayIconMode {

@@ -46,7 +46,23 @@ void main() {
       expect(cubit.websocketServerPort, 12345);
       expect(cubit.startServerOnStartup, false);
       expect(cubit.useSimulatedDevices, true);
+      expect(cubit.restoreWindowLocation, true);
+      expect(cubit.windowMaximized, false);
       cubit.close();
+    });
+
+    test('windowMaximized persists across cubit instances and resets cleanly', () async {
+      final cubit = await IntifaceConfigurationCubit.create();
+      expect(cubit.windowMaximized, false);
+      cubit.windowMaximized = true;
+      expect(cubit.windowMaximized, true);
+      await cubit.close();
+
+      final reloaded = await IntifaceConfigurationCubit.create();
+      expect(reloaded.windowMaximized, true);
+      await reloaded.reset();
+      expect(reloaded.windowMaximized, false);
+      await reloaded.close();
     });
 
     test('setter/getter roundtrip for useSimulatedDevices', () async {

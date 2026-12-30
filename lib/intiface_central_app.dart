@@ -106,6 +106,16 @@ class IntifaceCentralApp extends StatelessWidget with WindowListener, TrayListen
     return IntifaceCentralApp._create(guiSettingsCubit: guiSettingsCubit);
   }
 
+  @visibleForTesting
+  factory IntifaceCentralApp.forTest({
+    required GuiSettingsCubit guiSettingsCubit,
+    IntifaceConfigurationCubit? configCubit,
+  }) {
+    final app = IntifaceCentralApp._create(guiSettingsCubit: guiSettingsCubit);
+    app._configCubit = configCubit;
+    return app;
+  }
+
   void windowDisplayModeResize(bool useCompactDisplay, GuiSettingsCubit settingsCubit) {
     const compactSize = Size(500, 175);
     if (useCompactDisplay) {
@@ -122,13 +132,42 @@ class IntifaceCentralApp extends StatelessWidget with WindowListener, TrayListen
 
   @override
   void onWindowResize() async {
+    if (await windowManager.isMaximized()) {
+      return;
+    }
     guiSettingsCubit.setWindowSize(await windowManager.getSize());
   }
 
   @override
   void onWindowMove() async {
+    if (await windowManager.isMaximized()) {
+      return;
+    }
     var windowPosition = await windowManager.getPosition();
     guiSettingsCubit.setWindowPosition(windowPosition);
+  }
+
+  @override
+  void onWindowMaximize() {
+    _configCubit?.windowMaximized = true;
+  }
+
+  @override
+  void onWindowUnmaximize() async {
+    _configCubit?.windowMaximized = false;
+    var bounds = await windowManager.getBounds();
+    guiSettingsCubit.setWindowSize(bounds.size);
+    guiSettingsCubit.setWindowPosition(bounds.topLeft);
+  }
+
+  @visibleForTesting
+  Future<void> showWindowWithRestoredState(IntifaceConfigurationCubit configCubit) async {
+    await windowManager.show();
+    if (configCubit.restoreWindowLocation && configCubit.windowMaximized) {
+      logInfo("Restoring maximized window state");
+      await windowManager.maximize();
+    }
+    await windowManager.focus();
   }
 
   @override
@@ -306,8 +345,7 @@ class IntifaceCentralApp extends StatelessWidget with WindowListener, TrayListen
 
       windowDisplayModeResize(configCubit.useCompactDisplay, guiSettingsCubit);
       await windowManager.waitUntilReadyToShow(windowOptions, () async {
-        await windowManager.show();
-        await windowManager.focus();
+        await showWindowWithRestoredState(configCubit);
       });
 
       configCubit.stream.listen((event) {

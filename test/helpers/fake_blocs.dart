@@ -32,6 +32,7 @@ void stubConfigurationCubit(
   bool crashReporting = false,
   bool canUseCrashReporting = false,
   bool restoreWindowLocation = true,
+  bool windowMaximized = false,
   bool useDiscordRichPresence = false,
   String trayIconMode = 'both',
   bool usePrereleaseVersion = false,
@@ -77,6 +78,7 @@ void stubConfigurationCubit(
   when(() => mock.crashReporting).thenReturn(crashReporting);
   when(() => mock.canUseCrashReporting).thenReturn(canUseCrashReporting);
   when(() => mock.restoreWindowLocation).thenReturn(restoreWindowLocation);
+  when(() => mock.windowMaximized).thenReturn(windowMaximized);
   when(() => mock.useDiscordRichPresence).thenReturn(useDiscordRichPresence);
   when(() => mock.trayIconMode).thenReturn(trayIconMode);
   when(() => mock.usePrereleaseVersion).thenReturn(usePrereleaseVersion);
