@@ -128,6 +128,24 @@ void main() {
       },
     );
 
+    test('handles ButtplugClientException from sendMessageExpectOk', () async {
+      final feature = _makeFeature(type: OutputType.vibrate);
+      when(() => feature.runOutput(any())).thenAnswer(
+        (_) async => throw ButtplugClientException('device disconnected'),
+      );
+
+      final cubit = ValueOutputCubit(feature, OutputType.vibrate);
+      addTearDown(cubit.close);
+
+      await cubit.setValue(42);
+      await pumpEventQueue();
+
+      expect(cubit.currentValue, 0);
+      expect(printer.records, hasLength(1));
+      expect(printer.records.single.message, contains('device disconnected'));
+      expect(errorNotifierCubit.state, isA<ErrorNotifierTriggerState>());
+    });
+
     test(
       'does not revert when superseded by a newer successful command',
       () async {

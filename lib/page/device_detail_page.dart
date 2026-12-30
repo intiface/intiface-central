@@ -1,8 +1,7 @@
-import 'package:easy_debounce/easy_debounce.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_multi_slider/flutter_multi_slider.dart';
+import 'package:intiface_central/widget/feature_range_slider.dart';
 import 'package:flutter_settings_ui/flutter_settings_ui.dart';
 import 'package:intiface_central/bloc/device/device_cubit.dart';
 import 'package:intiface_central/bloc/device/device_input_cubit.dart';
@@ -25,7 +24,17 @@ Text _settingsText(String text) {
   return Text(text, style: _settingsTextStyle);
 }
 
-class DeviceDetailPage extends StatelessWidget {
+typedef _EditDevice =
+    Future<void> Function(
+      Future<void> Function(
+        UserDeviceConfigurationCubit,
+        ExposedUserDeviceIdentifier,
+        ExposedServerDeviceDefinition,
+      )
+      edit,
+    );
+
+class DeviceDetailPage extends StatefulWidget {
   final String _address;
   final String _protocol;
   final String? _identifier;
@@ -40,8 +49,10 @@ class DeviceDetailPage extends StatelessWidget {
        _identifier = identifier.identifier;
 
   MapEntry<ExposedUserDeviceIdentifier, ExposedServerDeviceDefinition>?
-  _findConfig(UserDeviceConfigurationCubit cubit) {
-    for (final entry in cubit.configs.entries) {
+  _findConfig(
+    Map<ExposedUserDeviceIdentifier, ExposedServerDeviceDefinition> configs,
+  ) {
+    for (final entry in configs.entries) {
       if (entry.key.address == _address &&
           entry.key.protocol == _protocol &&
           entry.key.identifier == _identifier) {
@@ -49,6 +60,35 @@ class DeviceDetailPage extends StatelessWidget {
       }
     }
     return null;
+  }
+
+  @override
+  State<DeviceDetailPage> createState() => _DeviceDetailPageState();
+}
+
+class _DeviceDetailPageState extends State<DeviceDetailPage> {
+  Future<void> _pending = Future.value();
+
+  Future<void> _edit(
+    Future<void> Function(
+      UserDeviceConfigurationCubit,
+      ExposedUserDeviceIdentifier,
+      ExposedServerDeviceDefinition,
+    )
+    edit,
+  ) {
+    final device = widget;
+    final cubit = context.read<UserDeviceConfigurationCubit>();
+    final engine = context.read<EngineControlBloc>();
+    final result = _pending.then((_) async {
+      // FRB moves both arguments into updateUserConfig. Never hand it the cubit's cached handles.
+      final entry = device._findConfig(await getDeviceDefinitions());
+      if (entry != null && !cubit.isClosed && !engine.isRunning) {
+        await edit(cubit, entry.key, entry.value);
+      }
+    });
+    _pending = result.catchError((Object error) => logError(error));
+    return result;
   }
 
   @override
@@ -69,9 +109,13 @@ class DeviceDetailPage extends StatelessWidget {
               builder: (context, userConfigState) {
                 final userDeviceConfigCubit =
                     BlocProvider.of<UserDeviceConfigurationCubit>(context);
-                final configEntry = _findConfig(userDeviceConfigCubit);
+                final configEntry = widget._findConfig(
+                  userDeviceConfigCubit.configs,
+                );
                 if (configEntry == null) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) => onBack());
+                  WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => widget.onBack(),
+                  );
                   return const SizedBox.shrink();
                 }
                 final currentIdentifier = configEntry.key;
@@ -98,7 +142,7 @@ class DeviceDetailPage extends StatelessWidget {
                     children: [
                       DetailHeader(
                         title: displayName,
-                        onBack: onBack,
+                        onBack: widget.onBack,
                         backTooltip: 'Back to device list',
                       ),
                       Expanded(
@@ -112,25 +156,26 @@ class DeviceDetailPage extends StatelessWidget {
                               ),
                               const Divider(),
                               _DeviceConfigSection(
-                                identifier: currentIdentifier,
+                                edit: _edit,
                                 config: config,
                                 engineRunning: engineRunning,
-                                userDeviceConfigCubit: userDeviceConfigCubit,
                               ),
                               const Divider(),
                               if (isConnected)
                                 DeviceControlsSection(deviceCubit: deviceCubit),
                               _FeatureConfigSection(
-                                identifier: currentIdentifier,
+                                edit: _edit,
                                 definition: config,
                                 engineRunning: engineRunning,
                               ),
                               _ForgetDeviceButton(
                                 enabled: !engineRunning,
                                 onPressed: () async {
-                                  await userDeviceConfigCubit
-                                      .removeDeviceConfig(currentIdentifier);
-                                  onBack();
+                                  await _edit(
+                                    (cubit, id, _) =>
+                                        cubit.removeDeviceConfig(id),
+                                  );
+                                  if (mounted) widget.onBack();
                                 },
                               ),
                             ],
@@ -208,16 +253,14 @@ class _DeviceInfoSection extends StatelessWidget {
 }
 
 class _DeviceConfigSection extends StatelessWidget {
-  final ExposedUserDeviceIdentifier identifier;
+  final _EditDevice edit;
   final ExposedServerDeviceDefinition config;
   final bool engineRunning;
-  final UserDeviceConfigurationCubit userDeviceConfigCubit;
 
   const _DeviceConfigSection({
-    required this.identifier,
+    required this.edit,
     required this.config,
     required this.engineRunning,
-    required this.userDeviceConfigCubit,
   });
 
   @override
@@ -256,10 +299,8 @@ class _DeviceConfigSection extends StatelessWidget {
                 enabled: !engineRunning,
                 initialValue: !config.deny,
                 onToggle: (value) async {
-                  await userDeviceConfigCubit.updateDeviceDeny(
-                    identifier,
-                    config,
-                    !value,
+                  await edit(
+                    (cubit, id, def) => cubit.updateDeviceDeny(id, def, !value),
                   );
                 },
                 title: _settingsText('Connect to this device'),
@@ -268,10 +309,8 @@ class _DeviceConfigSection extends StatelessWidget {
                 enabled: !engineRunning,
                 initialValue: config.allow,
                 onToggle: (value) async {
-                  await userDeviceConfigCubit.updateDeviceAllow(
-                    identifier,
-                    config,
-                    value,
+                  await edit(
+                    (cubit, id, def) => cubit.updateDeviceAllow(id, def, value),
                   );
                 },
                 title: _settingsText('Only connect to this device'),
@@ -297,10 +336,8 @@ class _DeviceConfigSection extends StatelessWidget {
           decoration: const InputDecoration(hintText: 'Display Name Entry'),
           onSubmitted: (value) async {
             Navigator.pop(dialogContext);
-            await userDeviceConfigCubit.updateDisplayName(
-              identifier,
-              config,
-              value,
+            await edit(
+              (cubit, id, def) => cubit.updateDisplayName(id, def, value),
             );
           },
         ),
@@ -308,10 +345,9 @@ class _DeviceConfigSection extends StatelessWidget {
           TextButton(
             onPressed: () async {
               Navigator.pop(dialogContext);
-              await userDeviceConfigCubit.updateDisplayName(
-                identifier,
-                config,
-                controller.text,
+              await edit(
+                (cubit, id, def) =>
+                    cubit.updateDisplayName(id, def, controller.text),
               );
             },
             child: const Text('Ok'),
@@ -342,10 +378,9 @@ class _DeviceConfigSection extends StatelessWidget {
           ),
           onSubmitted: (value) async {
             Navigator.pop(dialogContext);
-            await userDeviceConfigCubit.updateMessageGapMs(
-              identifier,
-              config,
-              int.tryParse(value),
+            await edit(
+              (cubit, id, def) =>
+                  cubit.updateMessageGapMs(id, def, int.tryParse(value)),
             );
           },
         ),
@@ -353,10 +388,12 @@ class _DeviceConfigSection extends StatelessWidget {
           TextButton(
             onPressed: () async {
               Navigator.pop(dialogContext);
-              await userDeviceConfigCubit.updateMessageGapMs(
-                identifier,
-                config,
-                int.tryParse(controller.text),
+              await edit(
+                (cubit, id, def) => cubit.updateMessageGapMs(
+                  id,
+                  def,
+                  int.tryParse(controller.text),
+                ),
               );
             },
             child: const Text('Ok'),
@@ -364,10 +401,8 @@ class _DeviceConfigSection extends StatelessWidget {
           TextButton(
             onPressed: () async {
               Navigator.pop(dialogContext);
-              await userDeviceConfigCubit.updateMessageGapMs(
-                identifier,
-                config,
-                null,
+              await edit(
+                (cubit, id, def) => cubit.updateMessageGapMs(id, def, null),
               );
             },
             child: const Text('Clear'),
@@ -538,12 +573,13 @@ class DeviceControlsSection extends StatelessWidget {
 }
 
 class _FeatureConfigSection extends StatelessWidget {
-  final ExposedUserDeviceIdentifier identifier;
   final ExposedServerDeviceDefinition definition;
+  final _EditDevice edit;
+
   final bool engineRunning;
 
   const _FeatureConfigSection({
-    required this.identifier,
+    required this.edit,
     required this.definition,
     required this.engineRunning,
   });
@@ -573,8 +609,7 @@ class _FeatureConfigSection extends StatelessWidget {
             _FeatureCard(
               key: DocsScreenshotKeys.deviceDetailFeatureConfiguration(index),
               feature: feature,
-              identifier: identifier,
-              definition: definition,
+              edit: edit,
               engineRunning: engineRunning,
             ),
         ],
@@ -585,26 +620,17 @@ class _FeatureConfigSection extends StatelessWidget {
 
 class _FeatureCard extends StatelessWidget {
   final ExposedServerDeviceFeature feature;
-  final ExposedUserDeviceIdentifier identifier;
-  final ExposedServerDeviceDefinition definition;
+  final _EditDevice edit;
+
   final bool engineRunning;
 
   const _FeatureCard({
     super.key,
     required this.feature,
-    required this.identifier,
-    required this.definition,
+    required this.edit,
+
     required this.engineRunning,
   });
-
-  void _updateOutputProps(
-    BuildContext context,
-    ExposedServerDeviceFeatureOutputProperties props,
-  ) {
-    definition.updateFeatureOutputProperties(props: props);
-    final cubit = BlocProvider.of<UserDeviceConfigurationCubit>(context);
-    cubit.updateDefinition(identifier, definition);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -612,39 +638,104 @@ class _FeatureCard extends StatelessWidget {
     final output = feature.output;
 
     if (output != null) {
-      final valueTypes = {
-        'Vibrate': output.vibrate,
-        'Rotate': output.rotate,
-        'Oscillate': output.oscillate,
-        'Constrict': output.constrict,
-        'Temperature': output.temperature,
-        'LED': output.led,
-        'Spray': output.spray,
-      };
-
-      for (var entry in valueTypes.entries) {
-        if (entry.value != null) {
-          _buildValueSlider(context, outputWidgets, entry.key, entry.value!);
+      final featureId = feature.id;
+      void addOutput(
+        String type,
+        ExposedServerDeviceFeatureOutputProperties? Function(
+          ExposedServerDeviceFeatureOutput,
+        )
+        select, {
+        bool position = false,
+        bool duration = false,
+      }) {
+        final props = select(output);
+        if (props == null) return;
+        final range = position ? props.position : props.value;
+        if (range == null || (duration && props.duration == null)) {
+          logWarning('Missing range for $type, cannot render.');
+          return;
         }
+        final base = range.base;
+        final limits = range.user;
+        final disabled = props.disabled;
+        final enabled = !engineRunning && !disabled;
+        void update(
+          void Function(ExposedServerDeviceFeatureOutputProperties) change,
+        ) {
+          edit((cubit, id, definition) async {
+            final current = definition.features
+                .where((f) => f.id == featureId)
+                .firstOrNull
+                ?.output;
+            if (current == null) return;
+            final properties = select(current);
+            if (properties == null) return;
+            change(properties);
+            definition.updateFeatureOutputProperties(props: properties);
+            await cubit.updateDefinition(id, definition);
+          });
+        }
+
+        outputWidgets.addAll([
+          ListTile(
+            subtitle: Text(
+              '$type - ${duration ? 'Position' : 'Step'} Range - '
+              'Min: ${base.$1} Max: ${base.$2} '
+              'Step Limit - Min: ${limits.$1} Max: ${limits.$2}',
+            ),
+          ),
+          CheckboxListTile(
+            title: const Text('Disabled'),
+            value: disabled,
+            onChanged: engineRunning
+                ? null
+                : (value) => update((p) => p.disabled = value ?? false),
+          ),
+          FeatureRangeSlider(
+            key: ValueKey((featureId, type)),
+            max: base.$2,
+            limits: limits,
+            onCommit: !enabled
+                ? null
+                : (next) => update((p) {
+                    final fresh = position ? p.position : p.value;
+                    if (fresh == null || p.disabled || next.$2 > fresh.base.$2) {
+                      return;
+                    }
+                    fresh.user = next;
+                    if (position) {
+                      p.position = fresh;
+                    } else {
+                      p.value = fresh;
+                    }
+                  }),
+          ),
+          if (position)
+            CheckboxListTile(
+              title: const Text('Reverse'),
+              value: props.reversePosition,
+              onChanged: !enabled
+                  ? null
+                  : (value) =>
+                        update((p) => p.reversePosition = value ?? false),
+            ),
+        ]);
       }
 
-      if (output.position != null) {
-        _buildPositionSlider(
-          context,
-          outputWidgets,
-          'Position',
-          output.position!,
-        );
-      }
-
-      if (output.positionWithDuration != null) {
-        _buildPositionWithDurationSlider(
-          context,
-          outputWidgets,
-          'PositionWithDuration',
-          output.positionWithDuration!,
-        );
-      }
+      addOutput('Vibrate', (o) => o.vibrate);
+      addOutput('Rotate', (o) => o.rotate);
+      addOutput('Oscillate', (o) => o.oscillate);
+      addOutput('Constrict', (o) => o.constrict);
+      addOutput('Temperature', (o) => o.temperature);
+      addOutput('LED', (o) => o.led);
+      addOutput('Spray', (o) => o.spray);
+      addOutput('Position', (o) => o.position, position: true);
+      addOutput(
+        'PositionWithDuration',
+        (o) => o.positionWithDuration,
+        position: true,
+        duration: true,
+      );
     }
 
     if (feature.input != null) {
@@ -707,201 +798,6 @@ class _FeatureCard extends StatelessWidget {
     }
 
     return 'Unknown';
-  }
-
-  void _buildValueSlider(
-    BuildContext context,
-    List<Widget> widgets,
-    String type,
-    ExposedServerDeviceFeatureOutputProperties props,
-  ) {
-    if (props.value == null) {
-      logWarning('Null prop value for $type, cannot render.');
-      return;
-    }
-    final debouncerId = 'feature-output-${type.hashCode}-${props.hashCode}';
-    widgets.addAll([
-      ListTile(
-        subtitle: Text(
-          '$type - Step Range - '
-          'Min: ${props.value!.base.$1} Max: ${props.value!.base.$2} '
-          'Step Limit - Min: ${props.value!.user.$1} Max: ${props.value!.user.$2}',
-        ),
-      ),
-      BlocBuilder<UserDeviceConfigurationCubit, UserDeviceConfigurationState>(
-        builder: (context, state) => CheckboxListTile(
-          title: const Text('Disabled'),
-          value: props.disabled,
-          onChanged: engineRunning
-              ? null
-              : (value) {
-                  props.disabled = value ?? false;
-                  _updateOutputProps(context, props);
-                },
-        ),
-      ),
-      BlocBuilder<UserDeviceConfigurationCubit, UserDeviceConfigurationState>(
-        builder: (context, state) => MultiSlider(
-          max: props.value!.base.$2.toDouble(),
-          values: [
-            props.value!.user.$1.floorToDouble(),
-            props.value!.user.$2.floorToDouble(),
-          ],
-          divisions: props.value!.base.$2,
-          onChanged: (engineRunning || props.disabled)
-              ? null
-              : (value) {
-                  if (value[0].toInt() == value[1].toInt()) return;
-                  var v = props.value!;
-                  v.user = (value[0].floor(), value[1].ceil());
-                  props.value = v;
-                  EasyDebounce.debounce(
-                    debouncerId,
-                    const Duration(milliseconds: 30),
-                    () => _updateOutputProps(context, props),
-                  );
-                },
-        ),
-      ),
-    ]);
-  }
-
-  void _buildPositionSlider(
-    BuildContext context,
-    List<Widget> widgets,
-    String type,
-    ExposedServerDeviceFeatureOutputProperties props,
-  ) {
-    if (props.position == null) {
-      logWarning('Null prop position for $type, cannot render.');
-      return;
-    }
-    final debouncerId = 'feature-output-${type.hashCode}-${props.hashCode}';
-    widgets.addAll([
-      ListTile(
-        subtitle: Text(
-          '$type - Step Range - '
-          'Min: ${props.position!.base.$1} Max: ${props.position!.base.$2} '
-          'Step Limit - Min: ${props.position!.user.$1} Max: ${props.position!.user.$2}',
-        ),
-      ),
-      BlocBuilder<UserDeviceConfigurationCubit, UserDeviceConfigurationState>(
-        builder: (context, state) => CheckboxListTile(
-          title: const Text('Disabled'),
-          value: props.disabled,
-          onChanged: engineRunning
-              ? null
-              : (value) {
-                  props.disabled = value ?? false;
-                  _updateOutputProps(context, props);
-                },
-        ),
-      ),
-      BlocBuilder<UserDeviceConfigurationCubit, UserDeviceConfigurationState>(
-        builder: (context, state) => MultiSlider(
-          max: props.position!.base.$2.toDouble(),
-          values: [
-            props.position!.user.$1.floorToDouble(),
-            props.position!.user.$2.floorToDouble(),
-          ],
-          divisions: props.position!.base.$2,
-          onChanged: (engineRunning || props.disabled)
-              ? null
-              : (value) {
-                  if (value[0].toInt() == value[1].toInt()) return;
-                  var v = props.position!;
-                  v.user = (value[0].floor(), value[1].ceil());
-                  props.position = v;
-                  EasyDebounce.debounce(
-                    debouncerId,
-                    const Duration(milliseconds: 30),
-                    () => _updateOutputProps(context, props),
-                  );
-                },
-        ),
-      ),
-      BlocBuilder<UserDeviceConfigurationCubit, UserDeviceConfigurationState>(
-        builder: (context, state) => CheckboxListTile(
-          title: const Text('Reverse'),
-          value: props.reversePosition,
-          onChanged: (engineRunning || props.disabled)
-              ? null
-              : (value) {
-                  props.reversePosition = value ?? false;
-                  _updateOutputProps(context, props);
-                },
-        ),
-      ),
-    ]);
-  }
-
-  void _buildPositionWithDurationSlider(
-    BuildContext context,
-    List<Widget> widgets,
-    String type,
-    ExposedServerDeviceFeatureOutputProperties props,
-  ) {
-    if (props.position == null || props.duration == null) {
-      logWarning('Null prop position/duration for $type, cannot render.');
-      return;
-    }
-    final debouncerId = 'feature-output-${type.hashCode}-${props.hashCode}';
-    widgets.addAll([
-      ListTile(
-        subtitle: Text(
-          '$type - Position Range - '
-          'Min: ${props.position!.base.$1} Max: ${props.position!.base.$2} '
-          'Step Limit - Min: ${props.position!.user.$1} Max: ${props.position!.user.$2}',
-        ),
-      ),
-      BlocBuilder<UserDeviceConfigurationCubit, UserDeviceConfigurationState>(
-        builder: (context, state) => CheckboxListTile(
-          title: const Text('Disabled'),
-          value: props.disabled,
-          onChanged: engineRunning
-              ? null
-              : (value) {
-                  props.disabled = value ?? false;
-                  _updateOutputProps(context, props);
-                },
-        ),
-      ),
-      BlocBuilder<UserDeviceConfigurationCubit, UserDeviceConfigurationState>(
-        builder: (context, state) => MultiSlider(
-          max: props.position!.base.$2.toDouble(),
-          values: [
-            props.position!.user.$1.floorToDouble(),
-            props.position!.user.$2.floorToDouble(),
-          ],
-          divisions: props.position!.base.$2,
-          onChanged: (engineRunning || props.disabled)
-              ? null
-              : (value) {
-                  if (value[0].toInt() == value[1].toInt()) return;
-                  var v = props.position!;
-                  v.user = (value[0].floor(), value[1].ceil());
-                  props.position = v;
-                  EasyDebounce.debounce(
-                    debouncerId,
-                    const Duration(milliseconds: 30),
-                    () => _updateOutputProps(context, props),
-                  );
-                },
-        ),
-      ),
-      BlocBuilder<UserDeviceConfigurationCubit, UserDeviceConfigurationState>(
-        builder: (context, state) => CheckboxListTile(
-          title: const Text('Reverse'),
-          value: props.reversePosition,
-          onChanged: (engineRunning || props.disabled)
-              ? null
-              : (value) {
-                  props.reversePosition = value ?? false;
-                  _updateOutputProps(context, props);
-                },
-        ),
-      ),
-    ]);
   }
 }
 
