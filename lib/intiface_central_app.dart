@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show ExternalLibrary;
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show ExternalLibrary;
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,6 +45,18 @@ import 'package:intiface_central/src/rust/frb_generated.dart';
 import 'package:intiface_central/src/rust/api/util.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+@visibleForTesting
+bool isWindowPositionInDisplayBounds(
+  Offset windowPosition,
+  Rect workArea,
+  Size displaySize,
+) {
+  return workArea.left <= windowPosition.dx &&
+      windowPosition.dx < (workArea.left + displaySize.width) &&
+      workArea.top <= windowPosition.dy &&
+      windowPosition.dy < (workArea.top + displaySize.height);
+}
+
 class IntifaceCentralBootstrapOptions {
   final bool initializePaths;
   final Directory? pathsBaseDirectory;
@@ -56,7 +69,7 @@ class IntifaceCentralBootstrapOptions {
   final ExternalLibrary? rustExternalLibrary;
   final Future<void> Function()? afterRustInit;
   final Future<void> Function(UserDeviceConfigurationCubit userConfigCubit)?
-      afterUserDeviceConfigurationInit;
+  afterUserDeviceConfigurationInit;
 
   const IntifaceCentralBootstrapOptions({
     this.initializePaths = true,
@@ -75,11 +88,15 @@ class IntifaceCentralBootstrapOptions {
 
 // ignore: must_be_immutable
 class IntifaceCentralApp extends StatelessWidget {
-  IntifaceCentralApp._create({required this.guiSettingsCubit}) : _appBuilder = null;
+  IntifaceCentralApp._create({required this.guiSettingsCubit})
+    : _appBuilder = null;
 
   @visibleForTesting
-  IntifaceCentralApp.forTesting({super.key, required this.guiSettingsCubit, Future<Widget> Function()? appBuilder})
-    : _appBuilder = appBuilder {
+  IntifaceCentralApp.forTesting({
+    super.key,
+    required this.guiSettingsCubit,
+    Future<Widget> Function()? appBuilder,
+  }) : _appBuilder = appBuilder {
     _buildAppFuture = null;
   }
 
@@ -121,7 +138,10 @@ class IntifaceCentralApp extends StatelessWidget {
     return app;
   }
 
-  void windowDisplayModeResize(bool useCompactDisplay, GuiSettingsCubit settingsCubit) {
+  void windowDisplayModeResize(
+    bool useCompactDisplay,
+    GuiSettingsCubit settingsCubit,
+  ) {
     final window = _window;
     if (window == null) {
       return;
@@ -181,6 +201,16 @@ class IntifaceCentralApp extends StatelessWidget {
     if (window == null) {
       return;
     }
+    if (configCubit.startMinimized) {
+      if (supportsTray() && configCubit.trayIconMode != "none") {
+        logInfo("Starting minimized to system tray");
+        window.hide();
+      } else {
+        logInfo("Starting minimized");
+        window.minimize();
+      }
+      return;
+    }
     window.show();
     if (configCubit.restoreWindowLocation && configCubit.windowMaximized) {
       logInfo("Restoring maximized window state");
@@ -218,12 +248,16 @@ class IntifaceCentralApp extends StatelessWidget {
     }
 
     trayIcon.icon = ImageAsset.fromAsset(
-      Platform.isWindows ? 'assets/icons/intiface_central_icon.ico' : 'assets/icons/intiface_central_icon.png',
+      Platform.isWindows
+          ? 'assets/icons/intiface_central_icon.ico'
+          : 'assets/icons/intiface_central_icon.png',
     );
     trayIcon.setTooltip('Intiface Central');
     _updateTrayMenu();
     trayIcon.setContextMenuTrigger(
-      Platform.isMacOS ? ContextMenuTrigger.clicked : ContextMenuTrigger.rightClicked,
+      Platform.isMacOS
+          ? ContextMenuTrigger.clicked
+          : ContextMenuTrigger.rightClicked,
     );
     _trayListenerId ??= trayIcon.addListener((event) {
       if (event is TrayIconClickedEvent && !Platform.isMacOS) {
@@ -248,7 +282,10 @@ class IntifaceCentralApp extends StatelessWidget {
       return;
     }
 
-    final showWindowItem = MenuItem.createWithLabelAndType('Show Window', MenuItemType.normal);
+    final showWindowItem = MenuItem.createWithLabelAndType(
+      'Show Window',
+      MenuItemType.normal,
+    );
     if (showWindowItem != null) {
       showWindowItem.addListener((event) {
         if (event is MenuItemClickedEvent) {
@@ -267,11 +304,17 @@ class IntifaceCentralApp extends StatelessWidget {
     );
     if (toggleServerItem != null) {
       toggleServerItem.addListener((event) async {
-        if (event is MenuItemClickedEvent && _engineControlBloc != null && _configCubit != null) {
+        if (event is MenuItemClickedEvent &&
+            _engineControlBloc != null &&
+            _configCubit != null) {
           if (_engineControlBloc!.isRunning) {
             _engineControlBloc!.add(EngineControlEventStop());
           } else {
-            _engineControlBloc!.add(EngineControlEventStart(options: await _configCubit!.getEngineOptions()));
+            _engineControlBloc!.add(
+              EngineControlEventStart(
+                options: await _configCubit!.getEngineOptions(),
+              ),
+            );
           }
         }
       });
@@ -280,7 +323,10 @@ class IntifaceCentralApp extends StatelessWidget {
 
     menu.addSeparator();
 
-    final quitItem = MenuItem.createWithLabelAndType('Quit', MenuItemType.normal);
+    final quitItem = MenuItem.createWithLabelAndType(
+      'Quit',
+      MenuItemType.normal,
+    );
     if (quitItem != null) {
       quitItem.addListener((event) async {
         if (event is MenuItemClickedEvent) {
@@ -302,7 +348,8 @@ class IntifaceCentralApp extends StatelessWidget {
   }
 
   Future<Widget> buildApp({
-    IntifaceCentralBootstrapOptions options = const IntifaceCentralBootstrapOptions(),
+    IntifaceCentralBootstrapOptions options =
+        const IntifaceCentralBootstrapOptions(),
   }) async {
     var errorNotifier = ErrorNotifier();
     var multiPrinter = MultiPrinter(errorNotifier);
@@ -323,7 +370,10 @@ class IntifaceCentralApp extends StatelessWidget {
     // Bring up our settings repo.
     var configCubit = await IntifaceConfigurationCubit.create();
     // Set up Update/Configuration Pipe/Cubit.
-    var updateRepo = UpdateRepository(configCubit.currentNewsEtag, configCubit.currentDeviceConfigEtag);
+    var updateRepo = UpdateRepository(
+      configCubit.currentNewsEtag,
+      configCubit.currentDeviceConfigEtag,
+    );
 
     // Set up attachments to be sent with sentry events.
     if (options.initializeSentry && configCubit.canUseCrashReporting) {
@@ -333,8 +383,12 @@ class IntifaceCentralApp extends StatelessWidget {
       var entities = (await dir.list().toList()).whereType<File>();
       Sentry.configureScope((scope) {
         scope.clearAttachments();
-        final logAttachments = entities.map((e) => IoSentryAttachment.fromFile(e));
-        final userConfigAttachment = IoSentryAttachment.fromFile(IntifacePaths.userDeviceConfigFile);
+        final logAttachments = entities.map(
+          (e) => IoSentryAttachment.fromFile(e),
+        );
+        final userConfigAttachment = IoSentryAttachment.fromFile(
+          IntifacePaths.userDeviceConfigFile,
+        );
         for (var attachment in logAttachments) {
           scope.addAttachment(attachment);
         }
@@ -343,7 +397,9 @@ class IntifaceCentralApp extends StatelessWidget {
     } else if (!options.initializeSentry) {
       logInfo("Sentry initialization skipped by bootstrap options.");
     } else {
-      logWarning("DSN not set, crash reporting cannot be used in this version of Intiface Central");
+      logWarning(
+        "DSN not set, crash reporting cannot be used in this version of Intiface Central",
+      );
     }
 
     if (isDesktop() && options.initializeWindowing) {
@@ -352,7 +408,9 @@ class IntifaceCentralApp extends StatelessWidget {
       _configCubit = configCubit;
 
       if (window != null) {
-        String windowTitle = kDebugMode ? "Intiface® Central $packageVersion DEBUG" : "Intiface® Central $packageVersion";
+        String windowTitle = kDebugMode
+            ? "Intiface® Central $packageVersion DEBUG"
+            : "Intiface® Central $packageVersion";
         window.title = windowTitle;
 
         if (_windowListenerId != null) {
@@ -372,10 +430,11 @@ class IntifaceCentralApp extends StatelessWidget {
             logInfo(
               "Testing window position $windowPosition against ${display.name} ($displaySize ${workArea.topLeft})",
             );
-            if (workArea.left < windowPosition.dx &&
-                (workArea.left + displaySize.width) > windowPosition.dx &&
-                workArea.top < windowPosition.dy &&
-                (workArea.top + displaySize.height) > windowPosition.dy) {
+            if (isWindowPositionInDisplayBounds(
+              windowPosition,
+              workArea,
+              displaySize,
+            )) {
               windowInBounds = true;
               logInfo("Window in bounds for ${display.name}");
               break;
@@ -392,13 +451,18 @@ class IntifaceCentralApp extends StatelessWidget {
           guiSettingsCubit.setWindowPosition(const Offset(0.0, 0.0));
         } else if (configCubit.restoreWindowLocation) {
           // Only restore the window location if the option to do so is on.
-          logInfo("Restoring window position to ${guiSettingsCubit.getWindowPosition()}");
+          logInfo(
+            "Restoring window position to ${guiSettingsCubit.getWindowPosition()}",
+          );
           window.position = guiSettingsCubit.getWindowPosition().toNative();
         } else {
           logInfo("Window location not restored due to configuration settings");
         }
 
-        windowDisplayModeResize(configCubit.useCompactDisplay, guiSettingsCubit);
+        windowDisplayModeResize(
+          configCubit.useCompactDisplay,
+          guiSettingsCubit,
+        );
         showWindowWithRestoredState(configCubit);
       }
 
@@ -430,7 +494,11 @@ class IntifaceCentralApp extends StatelessWidget {
         }
       }
       if (Platform.isAndroid) {
-        await [Permission.bluetoothConnect, Permission.bluetoothScan, Permission.notification].request();
+        await [
+          Permission.bluetoothConnect,
+          Permission.bluetoothScan,
+          Permission.notification,
+        ].request();
       } else if (Platform.isIOS) {
         await Permission.bluetooth.request();
       }
@@ -440,7 +508,8 @@ class IntifaceCentralApp extends StatelessWidget {
           androidNotificationOptions: AndroidNotificationOptions(
             channelId: 'notification_channel_id',
             channelName: 'Intiface Engine Notification',
-            channelDescription: 'This notification appears when the Intiface Engine foreground service is running.',
+            channelDescription:
+                'This notification appears when the Intiface Engine foreground service is running.',
             channelImportance: NotificationChannelImportance.DEFAULT,
             priority: NotificationPriority.DEFAULT,
           ),
@@ -467,7 +536,8 @@ class IntifaceCentralApp extends StatelessWidget {
 
     configCubit.currentAppVersion = packageVersion;
 
-    var deviceConfigVersion = await DeviceConfiguration.getBaseConfigFileVersion();
+    var deviceConfigVersion =
+        await DeviceConfiguration.getBaseConfigFileVersion();
     configCubit.currentDeviceConfigVersion = deviceConfigVersion;
 
     var networkCubit = await NetworkInfoCubit.create();
@@ -483,6 +553,12 @@ class IntifaceCentralApp extends StatelessWidget {
 
     var assetCubit = await AssetCubit.create();
 
+    var engineControlBloc = EngineControlBloc(engineRepo);
+    _engineControlBloc = engineControlBloc;
+
+    UserDeviceConfigurationCubit? userConfigCubit;
+    var pendingDeviceConfigReload = false;
+
     var updateBloc = UpdateBloc(updateRepo);
 
     updateBloc.stream.listen((state) async {
@@ -493,8 +569,16 @@ class IntifaceCentralApp extends StatelessWidget {
       if (state is DeviceConfigUpdateRetrieved) {
         configCubit.currentDeviceConfigEtag = state.version;
         // Load the file and pull internal version while we're at it.
-        var deviceConfigVersion = await DeviceConfiguration.getBaseConfigFileVersion();
+        var deviceConfigVersion =
+            await DeviceConfiguration.getBaseConfigFileVersion();
         configCubit.currentDeviceConfigVersion = deviceConfigVersion;
+        final activeUserConfigCubit = userConfigCubit;
+        if (activeUserConfigCubit == null || engineControlBloc.isRunning) {
+          pendingDeviceConfigReload = true;
+        } else {
+          pendingDeviceConfigReload = false;
+          await activeUserConfigCubit.loadConfig();
+        }
       }
       if (isDesktop()) {
         if (state is IntifaceCentralUpdateAvailable) {
@@ -507,16 +591,15 @@ class IntifaceCentralApp extends StatelessWidget {
       updateBloc.add(RunUpdate());
     }
 
-    var engineControlBloc = EngineControlBloc(engineRepo);
-    _engineControlBloc = engineControlBloc;
-
     // Set up system tray on supported platforms (Windows/macOS only, not Linux)
     if (options.initializeTray && supportsTray()) {
       _setupTray(configCubit);
 
       // Update tray menu when engine state changes
       engineControlBloc.stream.listen((state) {
-        if (state is EngineStartedState || state is EngineStoppedState || state is EngineServerCreatedState) {
+        if (state is EngineStartedState ||
+            state is EngineStoppedState ||
+            state is EngineServerCreatedState) {
           _updateTrayMenu();
         }
       });
@@ -530,7 +613,10 @@ class IntifaceCentralApp extends StatelessWidget {
     }
 
     var deviceControlBloc = DeviceManagerBloc(
-        engineControlBloc.stream, engineControlBloc.add, () => engineRepo.observationStream);
+      engineControlBloc.stream,
+      engineControlBloc.add,
+      () => engineRepo.observationStream,
+    );
 
     ///
     /// ORDER MATTERS HERE
@@ -563,10 +649,15 @@ class IntifaceCentralApp extends StatelessWidget {
     // Setup logging before initializing the DCM
     var apiLog = NativeApiLog();
 
-    var userConfigCubit = await UserDeviceConfigurationCubit.create();
+    final createdUserConfigCubit = await UserDeviceConfigurationCubit.create();
+    userConfigCubit = createdUserConfigCubit;
+    if (pendingDeviceConfigReload && !engineControlBloc.isRunning) {
+      pendingDeviceConfigReload = false;
+      await createdUserConfigCubit.loadConfig();
+    }
 
     if (options.afterUserDeviceConfigurationInit != null) {
-      await options.afterUserDeviceConfigurationInit!(userConfigCubit);
+      await options.afterUserDeviceConfigurationInit!(createdUserConfigCubit);
     }
 
     await _apiLogSubscription?.cancel();
@@ -591,7 +682,9 @@ class IntifaceCentralApp extends StatelessWidget {
         setCrashReportingConsent(allowed: allowed);
         if (!allowed) return;
         try {
-          await crashReporting(sentryApiKey: const String.fromEnvironment('SENTRY_DSN'));
+          await crashReporting(
+            sentryApiKey: const String.fromEnvironment('SENTRY_DSN'),
+          );
         } catch (error, stack) {
           logError('Failed to initialise native crash reporting', error, stack);
         }
@@ -602,7 +695,9 @@ class IntifaceCentralApp extends StatelessWidget {
     }
 
     DiscordBloc discordBloc = DiscordBloc();
-    if (options.initializeDiscord && isDesktop() && configCubit.useDiscordRichPresence) {
+    if (options.initializeDiscord &&
+        isDesktop() &&
+        configCubit.useDiscordRichPresence) {
       logInfo("Discord Rich Presence on.");
     } else {
       logInfo("Discord Rich Presence off.");
@@ -633,12 +728,13 @@ class IntifaceCentralApp extends StatelessWidget {
           if (service?.serviceType != null &&
               service?.instanceName != null &&
               service?.port != null) {
-            final started = await MdnsPlatformService.instance.startMdnsPublisher(
-              serviceType: service!.serviceType!,
-              instanceName: service.instanceName!,
-              port: service.port!,
-              txtRecords: service.txtRecords ?? const [],
-            );
+            final started = await MdnsPlatformService.instance
+                .startMdnsPublisher(
+                  serviceType: service!.serviceType!,
+                  instanceName: service.instanceName!,
+                  port: service.port!,
+                  txtRecords: service.txtRecords ?? const [],
+                );
             if (started) {
               logInfo("Started native iOS mDNS publisher");
             } else {
@@ -646,7 +742,9 @@ class IntifaceCentralApp extends StatelessWidget {
             }
           }
         }
-        if (options.initializeDiscord && isDesktop() && configCubit.useDiscordRichPresence) {
+        if (options.initializeDiscord &&
+            isDesktop() &&
+            configCubit.useDiscordRichPresence) {
           discordBloc.add(DiscordEngineStartedEvent());
         }
       }
@@ -655,13 +753,19 @@ class IntifaceCentralApp extends StatelessWidget {
         if (Platform.isIOS) {
           await MdnsPlatformService.instance.stopMdnsPublisher();
         }
-        if (options.initializeDiscord && isDesktop() && configCubit.useDiscordRichPresence) {
+        if (options.initializeDiscord &&
+            isDesktop() &&
+            configCubit.useDiscordRichPresence) {
           discordBloc.add(DiscordEngineStoppedEvent());
+        }
+        if (pendingDeviceConfigReload) {
+          pendingDeviceConfigReload = false;
+          await createdUserConfigCubit.loadConfig();
         }
       }
       if (state is DeviceConnectedState) {
         logInfo("Updating device ${state.name} index to ${state.index}");
-        await userConfigCubit.update();
+        await createdUserConfigCubit.update();
       }
     });
 
@@ -689,7 +793,11 @@ class IntifaceCentralApp extends StatelessWidget {
       if (btProblem != null) {
         logWarning('Skipping autostart: $btProblem');
       } else {
-        engineControlBloc.add(EngineControlEventStart(options: await configCubit.getEngineOptions()));
+        engineControlBloc.add(
+          EngineControlEventStart(
+            options: await configCubit.getEngineOptions(),
+          ),
+        );
       }
     }
 
@@ -703,10 +811,11 @@ class IntifaceCentralApp extends StatelessWidget {
         BlocProvider(create: (context) => configCubit),
         BlocProvider(create: (context) => networkCubit),
         BlocProvider(create: (context) => errorNotifierCubit),
-        BlocProvider(create: (context) => userConfigCubit),
+        BlocProvider(create: (context) => createdUserConfigCubit),
         BlocProvider(create: (context) => guiSettingsCubit),
         // Discord RPC won't work on mobile
-        if (options.initializeDiscord && isDesktop()) BlocProvider(create: (context) => discordBloc),
+        if (options.initializeDiscord && isDesktop())
+          BlocProvider(create: (context) => discordBloc),
       ],
       child: const IntifaceCentralView(),
     );
@@ -738,8 +847,16 @@ class IntifaceCentralApp extends StatelessWidget {
                   return MaterialApp(
                     title: 'Intiface Central',
                     debugShowCheckedModeBanner: false,
-                    theme: ThemeData(brightness: Brightness.light, primarySwatch: Colors.blue, useMaterial3: true),
-                    darkTheme: ThemeData(brightness: Brightness.dark, primarySwatch: Colors.blue, useMaterial3: true),
+                    theme: ThemeData(
+                      brightness: Brightness.light,
+                      primarySwatch: Colors.blue,
+                      useMaterial3: true,
+                    ),
+                    darkTheme: ThemeData(
+                      brightness: Brightness.dark,
+                      primarySwatch: Colors.blue,
+                      useMaterial3: true,
+                    ),
                     home: Scaffold(
                       body: Center(
                         child: ConstrainedBox(
@@ -749,11 +866,18 @@ class IntifaceCentralApp extends StatelessWidget {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                                const Icon(
+                                  Icons.error_outline,
+                                  size: 48,
+                                  color: Colors.red,
+                                ),
                                 const SizedBox(height: 16),
                                 const Text(
                                   'Failed to initialize Intiface Central',
-                                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                   textAlign: TextAlign.center,
                                 ),
                                 const SizedBox(height: 12),
@@ -784,7 +908,13 @@ class IntifaceCentralApp extends StatelessWidget {
                 title: 'Intiface Central',
                 debugShowCheckedModeBanner: false,
                 home: Scaffold(
-                  body: Center(child: Image(image: AssetImage('assets/icons/intiface_central_icon.png'))),
+                  body: Center(
+                    child: Image(
+                      image: AssetImage(
+                        'assets/icons/intiface_central_icon.png',
+                      ),
+                    ),
+                  ),
                 ),
               );
             },
@@ -803,7 +933,9 @@ class IntifaceCentralView extends StatelessWidget {
     final configCubit = BlocProvider.of<IntifaceConfigurationCubit>(context);
     logInfo("Using theme mode: ${configCubit.themeModeSetting}");
     return BlocBuilder<IntifaceConfigurationCubit, IntifaceConfigurationState>(
-      buildWhen: (previous, current) => current is ThemeModeSettingState || current is ConfigurationResetState,
+      buildWhen: (previous, current) =>
+          current is ThemeModeSettingState ||
+          current is ConfigurationResetState,
       builder: (context, state) {
         final themeMode = switch (configCubit.themeModeSetting) {
           "light" => ThemeMode.light,
@@ -813,8 +945,16 @@ class IntifaceCentralView extends StatelessWidget {
         return MaterialApp(
           title: 'Intiface Central',
           debugShowCheckedModeBanner: false,
-          theme: ThemeData(brightness: Brightness.light, primarySwatch: Colors.blue, useMaterial3: true),
-          darkTheme: ThemeData(brightness: Brightness.dark, primarySwatch: Colors.blue, useMaterial3: true),
+          theme: ThemeData(
+            brightness: Brightness.light,
+            primarySwatch: Colors.blue,
+            useMaterial3: true,
+          ),
+          darkTheme: ThemeData(
+            brightness: Brightness.dark,
+            primarySwatch: Colors.blue,
+            useMaterial3: true,
+          ),
           themeMode: themeMode,
           home: const IntifaceCentralPage(),
         );
@@ -830,19 +970,32 @@ class IntifaceCentralPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: BlocBuilder<IntifaceConfigurationCubit, IntifaceConfigurationState>(
-        buildWhen: (previous, current) => current is UseCompactDisplayState || current is ConfigurationResetState,
+        buildWhen: (previous, current) =>
+            current is UseCompactDisplayState ||
+            current is ConfigurationResetState,
         builder: (context, state) {
-          var useCompactDisplay = BlocProvider.of<IntifaceConfigurationCubit>(context).useCompactDisplay;
+          var useCompactDisplay = BlocProvider.of<IntifaceConfigurationCubit>(
+            context,
+          ).useCompactDisplay;
           List<Widget> widgets = [const ControlWidget()];
           if (!isDesktop() || !useCompactDisplay) {
-            widgets.addAll(const [Divider(height: 2), Expanded(child: BodyWidget())]);
+            widgets.addAll(const [
+              Divider(height: 2),
+              Expanded(child: BodyWidget()),
+            ]);
           }
-          var userCubit = BlocProvider.of<UserDeviceConfigurationCubit>(context);
-          var configCubit = BlocProvider.of<IntifaceConfigurationCubit>(context);
+          var userCubit = BlocProvider.of<UserDeviceConfigurationCubit>(
+            context,
+          );
+          var configCubit = BlocProvider.of<IntifaceConfigurationCubit>(
+            context,
+          );
           final showConnectDeprecation =
-              configCubit.useLovenseConnectService && !configCubit.hasAcknowledgedLovenseConnectDeprecation;
+              configCubit.useLovenseConnectService &&
+              !configCubit.hasAcknowledgedLovenseConnectDeprecation;
           final showDongleDeprecation =
-              (configCubit.useLovenseHIDDongle || configCubit.useLovenseSerialDongle) &&
+              (configCubit.useLovenseHIDDongle ||
+                  configCubit.useLovenseSerialDongle) &&
               !configCubit.hasAcknowledgedLovenseDongleDeprecation;
           if (showConnectDeprecation) {
             configCubit.hasAcknowledgedLovenseConnectDeprecation = true;
@@ -865,15 +1018,25 @@ class IntifaceCentralPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       InkWell(
-                        onTap: () => launchUrlString("https://intiface.com/docs/intiface-central/brands/lovense/"),
+                        onTap: () => launchUrlString(
+                          "https://intiface.com/docs/intiface-central/brands/lovense/",
+                        ),
                         child: const Text(
                           "Learn more",
-                          style: TextStyle(color: Colors.blue, decoration: TextDecoration.underline),
+                          style: TextStyle(
+                            color: Colors.blue,
+                            decoration: TextDecoration.underline,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK'))],
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('OK'),
+                    ),
+                  ],
                 ),
               );
 
@@ -891,15 +1054,25 @@ class IntifaceCentralPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         InkWell(
-                          onTap: () => launchUrlString("https://intiface.com/docs/intiface-central/brands/lovense/"),
+                          onTap: () => launchUrlString(
+                            "https://intiface.com/docs/intiface-central/brands/lovense/",
+                          ),
                           child: const Text(
                             "Learn more",
-                            style: TextStyle(color: Colors.blue, decoration: TextDecoration.underline),
+                            style: TextStyle(
+                              color: Colors.blue,
+                              decoration: TextDecoration.underline,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK'))],
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('OK'),
+                      ),
+                    ],
                   ),
                 ).then((_) {
                   if (showDongleDeprecation) showDongleDialog();

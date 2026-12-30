@@ -189,6 +189,11 @@ class TrayIconModeState extends IntifaceConfigurationState {
   TrayIconModeState(this.value);
 }
 
+class StartMinimizedState extends IntifaceConfigurationState {
+  final bool value;
+  StartMinimizedState(this.value);
+}
+
 class ConfigurationResetState extends IntifaceConfigurationState {}
 
 class AllowExperimentalRestServer extends IntifaceConfigurationState {
@@ -199,7 +204,8 @@ class AllowExperimentalRestServer extends IntifaceConfigurationState {
 class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
   final SharedPreferences _prefs;
 
-  IntifaceConfigurationCubit._create(this._prefs) : super(IntifaceConfigurationStateNone());
+  IntifaceConfigurationCubit._create(this._prefs)
+    : super(IntifaceConfigurationStateNone());
 
   static Future<IntifaceConfigurationCubit> create() async {
     final prefs = await SharedPreferences.getInstance();
@@ -224,22 +230,26 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
     serverName = _prefs.getString("serverName") ?? "Intiface Server";
     serverMaxPingTime = _prefs.getInt("maxPingTime") ?? 0;
     // This should automatically be true on phones, otherwise people are going to be VERY confused.
-    websocketServerAllInterfaces = _prefs.getBool("websocketServerAllInterfaces") ?? isMobile();
+    websocketServerAllInterfaces =
+        _prefs.getBool("websocketServerAllInterfaces") ?? isMobile();
     websocketServerPort = _prefs.getInt("websocketServerPort") ?? 12345;
     checkForUpdateOnStart = _prefs.getBool("checkForUpdateOnStart") ?? true;
     startServerOnStartup = _prefs.getBool("startServerOnStartup") ?? false;
     hasRunFirstUse = _prefs.getBool("hasRunFirstUse") ?? false;
     showExtendedUI = _prefs.getBool("showExtendedUI") ?? false;
     unreadNews = _prefs.getBool("unreadNews") ?? false;
-    useSideNavigationBar = _prefs.getBool("useSideNavigationBar") ?? isDesktop();
+    useSideNavigationBar =
+        _prefs.getBool("useSideNavigationBar") ?? isDesktop();
     // Migrate old boolean useLightTheme to new tri-state themeMode.
-    if (_prefs.getString("themeMode") == null && _prefs.getBool("useLightTheme") != null) {
+    if (_prefs.getString("themeMode") == null &&
+        _prefs.getBool("useLightTheme") != null) {
       themeModeSetting = _prefs.getBool("useLightTheme")! ? "light" : "dark";
     } else {
       themeModeSetting = _prefs.getString("themeMode") ?? "system";
     }
     restoreWindowLocation = _prefs.getBool("restoreWindowLocation") ?? true;
     windowMaximized = _prefs.getBool("windowMaximized") ?? false;
+    startMinimized = _prefs.getBool("startMinimized") ?? false;
     useDiscordRichPresence = _prefs.getBool("useDiscordRichPresence") ?? false;
     trayIconMode = _prefs.getString("trayIconMode") ?? "both";
 
@@ -249,27 +259,35 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
     useSdlGamepad = _prefs.getBool("useSdlGamepad") ?? isDesktop();
 
     // Most device providers default off, requiring the user to turn them on.
-    useLovenseConnectService = _prefs.getBool("useLovenseConnectService") ?? false;
-    useDeviceWebsocketServer = _prefs.getBool("useDeviceWebsocketServer") ?? false;
+    useLovenseConnectService =
+        _prefs.getBool("useLovenseConnectService") ?? false;
+    useDeviceWebsocketServer =
+        _prefs.getBool("useDeviceWebsocketServer") ?? false;
     useSimulatedDevices = _prefs.getBool("useSimulatedDevices") ?? true;
     useSerialPort = _prefs.getBool("useSerialPort") ?? false;
     useLovenseHIDDongle = _prefs.getBool("useLovenseHIDDongle") ?? false;
     useLovenseSerialDongle = _prefs.getBool("useLovenseSerialDongle") ?? false;
-    hasAcknowledgedLovenseConnectDeprecation = _prefs.getBool("hasAcknowledgedLovenseConnectDeprecation") ?? false;
-    hasAcknowledgedLovenseDongleDeprecation = _prefs.getBool("hasAcknowledgedLovenseDongleDeprecation") ?? false;
+    hasAcknowledgedLovenseConnectDeprecation =
+        _prefs.getBool("hasAcknowledgedLovenseConnectDeprecation") ?? false;
+    hasAcknowledgedLovenseDongleDeprecation =
+        _prefs.getBool("hasAcknowledgedLovenseDongleDeprecation") ?? false;
 
     // Update settings
     currentNewsEtag = _prefs.getString("currentNewsEtag") ?? "";
     currentDeviceConfigEtag = _prefs.getString("currentDeviceConfigEtag") ?? "";
-    currentDeviceConfigVersion = _prefs.getString("currentDeviceConfigVersion") ?? "0.0";
+    currentDeviceConfigVersion =
+        _prefs.getString("currentDeviceConfigVersion") ?? "0.0";
 
     var spec = Pubspec.parse(await rootBundle.loadString('pubspec.yaml'));
 
     currentAppVersion = spec.version!.toString();
-    latestAppVersion = _prefs.getString("latestAppVersion") ?? currentAppVersion;
+    latestAppVersion =
+        _prefs.getString("latestAppVersion") ?? currentAppVersion;
     usePrereleaseVersion = _prefs.getBool("usePrereleaseVersion") ?? false;
 
-    useProcessEngine = kDebugMode ? (_prefs.getBool("useProcessEngine") ?? false) : false;
+    useProcessEngine = kDebugMode
+        ? (_prefs.getBool("useProcessEngine") ?? false)
+        : false;
     // Default to true on mobile.
     useForegroundProcess = (Platform.isAndroid || Platform.isIOS)
         ? (_prefs.getBool("useForegroundProcess3") ?? true)
@@ -279,10 +297,12 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
     mdnsSuffix = _prefs.getString("mdnsSuffix") ?? "";
     displayLogLevel = _prefs.getString("displayLogLevel") ?? "info";
     repeaterLocalPort = _prefs.getInt("repeaterLocalPort") ?? 12345;
-    repeaterRemoteAddress = _prefs.getString("repeaterRemoteAddress") ?? "192.168.1.1:12345";
+    repeaterRemoteAddress =
+        _prefs.getString("repeaterRemoteAddress") ?? "192.168.1.1:12345";
 
     restLocalPort = _prefs.getInt("restLocalPort") ?? 3000;
-    allowExperimentalRestServer = _prefs.getBool("allowExperimentalRestServer") ?? false;
+    allowExperimentalRestServer =
+        _prefs.getBool("allowExperimentalRestServer") ?? false;
     // Default for appMode built into getter, since it also requires a type conversion.
   }
 
@@ -299,7 +319,8 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
     emit(CurrentNewsEtagState(value));
   }
 
-  String get currentDeviceConfigEtag => _prefs.getString("currentDeviceConfigEtag")!;
+  String get currentDeviceConfigEtag =>
+      _prefs.getString("currentDeviceConfigEtag")!;
   set currentDeviceConfigEtag(String value) {
     _prefs.setString("currentDeviceConfigEtag", value);
     emit(CurrentDeviceConfigEtagState(value));
@@ -341,6 +362,12 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
     _prefs.setBool("windowMaximized", value);
   }
 
+  bool get startMinimized => _prefs.getBool("startMinimized") ?? false;
+  set startMinimized(bool value) {
+    _prefs.setBool("startMinimized", value);
+    emit(StartMinimizedState(value));
+  }
+
   String get trayIconMode {
     if (supportsTray()) return _prefs.getString("trayIconMode")!;
     return "none";
@@ -372,7 +399,8 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
     _prefs.setInt("maxPingTime", value);
   }
 
-  bool get websocketServerAllInterfaces => _prefs.getBool("websocketServerAllInterfaces")!;
+  bool get websocketServerAllInterfaces =>
+      _prefs.getBool("websocketServerAllInterfaces")!;
   set websocketServerAllInterfaces(bool value) {
     _prefs.setBool("websocketServerAllInterfaces", value);
     emit(WebsocketServerAllInterfacesState(value));
@@ -420,7 +448,8 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
     emit(UseLovenseSerialDongleState(value));
   }
 
-  bool get useLovenseConnectService => _prefs.getBool("useLovenseConnectService")!;
+  bool get useLovenseConnectService =>
+      _prefs.getBool("useLovenseConnectService")!;
   set useLovenseConnectService(bool value) {
     _prefs.setBool("useLovenseConnectService", value);
     emit(UseLovenseConnectServiceState(value));
@@ -433,7 +462,8 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
     emit(UseSdlGamepadState(value));
   }
 
-  bool get useDeviceWebsocketServer => _prefs.getBool("useDeviceWebsocketServer")!;
+  bool get useDeviceWebsocketServer =>
+      _prefs.getBool("useDeviceWebsocketServer")!;
   set useDeviceWebsocketServer(bool value) {
     _prefs.setBool("useDeviceWebsocketServer", value);
     emit(UseDeviceWebsocketServerState(value));
@@ -459,12 +489,14 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
     _prefs.setBool("hasRunFirstUse", value);
   }
 
-  bool get hasAcknowledgedLovenseConnectDeprecation => _prefs.getBool("hasAcknowledgedLovenseConnectDeprecation")!;
+  bool get hasAcknowledgedLovenseConnectDeprecation =>
+      _prefs.getBool("hasAcknowledgedLovenseConnectDeprecation")!;
   set hasAcknowledgedLovenseConnectDeprecation(bool value) {
     _prefs.setBool("hasAcknowledgedLovenseConnectDeprecation", value);
   }
 
-  bool get hasAcknowledgedLovenseDongleDeprecation => _prefs.getBool("hasAcknowledgedLovenseDongleDeprecation")!;
+  bool get hasAcknowledgedLovenseDongleDeprecation =>
+      _prefs.getBool("hasAcknowledgedLovenseDongleDeprecation")!;
   set hasAcknowledgedLovenseDongleDeprecation(bool value) {
     _prefs.setBool("hasAcknowledgedLovenseDongleDeprecation", value);
   }
@@ -490,7 +522,8 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
     emit(LatestAppVersionState(value));
   }
 
-  String get currentDeviceConfigVersion => _prefs.getString("currentDeviceConfigVersion")!;
+  String get currentDeviceConfigVersion =>
+      _prefs.getString("currentDeviceConfigVersion")!;
   set currentDeviceConfigVersion(String value) {
     _prefs.setString("currentDeviceConfigVersion", value);
     emit(CurrentDeviceConfigVersionState(value));
@@ -538,7 +571,8 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
     emit(RestLocalPortState(value));
   }
 
-  String get repeaterRemoteAddress => _prefs.getString("repeaterRemoteAddress")!;
+  String get repeaterRemoteAddress =>
+      _prefs.getString("repeaterRemoteAddress")!;
   set repeaterRemoteAddress(String value) {
     _prefs.setString("repeaterRemoteAddress", value);
     emit(RepeaterRemoteAddressState(value));
@@ -546,7 +580,10 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
 
   AppMode get appMode {
     var mode = _prefs.getString("appMode");
-    return AppMode.values.firstWhere((element) => mode == element.name, orElse: () => AppMode.engine);
+    return AppMode.values.firstWhere(
+      (element) => mode == element.name,
+      orElse: () => AppMode.engine,
+    );
   }
 
   set appMode(AppMode value) {
@@ -554,9 +591,11 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
     emit(AppModeState(value));
   }
 
-  bool get canUseCrashReporting => const String.fromEnvironment("SENTRY_DSN").isNotEmpty;
+  bool get canUseCrashReporting =>
+      const String.fromEnvironment("SENTRY_DSN").isNotEmpty;
 
-  bool get allowExperimentalRestServer => _prefs.getBool("allowExperimentalRestServer")!;
+  bool get allowExperimentalRestServer =>
+      _prefs.getBool("allowExperimentalRestServer")!;
   set allowExperimentalRestServer(bool value) {
     _prefs.setBool("allowExperimentalRestServer", value);
     emit(AllowExperimentalRestServer(value));
@@ -565,12 +604,16 @@ class IntifaceConfigurationCubit extends Cubit<IntifaceConfigurationState> {
   Future<EngineOptionsExternal> getEngineOptions() async {
     String? deviceConfigFile;
     if (await IntifacePaths.deviceConfigFile.exists()) {
-      deviceConfigFile = await File(IntifacePaths.deviceConfigFile.path).readAsString();
+      deviceConfigFile = await File(
+        IntifacePaths.deviceConfigFile.path,
+      ).readAsString();
     }
 
     String? userDeviceConfigFile;
     if (await IntifacePaths.userDeviceConfigFile.exists()) {
-      userDeviceConfigFile = await File(IntifacePaths.userDeviceConfigFile.path).readAsString();
+      userDeviceConfigFile = await File(
+        IntifacePaths.userDeviceConfigFile.path,
+      ).readAsString();
     }
 
     return EngineOptionsExternal(

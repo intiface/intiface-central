@@ -17,6 +17,11 @@ class SettingsAppWidget extends AbstractSettingsSection {
       "light": "Light",
       "dark": "Dark",
     };
+    const trayIconModeLabels = {
+      "none": "No Tray Icon",
+      "both": "Tray + Taskbar",
+      "tray_only": "Tray Only",
+    };
     var appSettingsTiles = <AbstractSettingsTile>[
       SettingsTile.navigation(
         title: _settingsText("Theme"),
@@ -59,56 +64,24 @@ class SettingsAppWidget extends AbstractSettingsSection {
         onToggle: (value) => cubit.useSideNavigationBar = value,
         title: _settingsText("Side Navigation Bar"),
       ),
-      SettingsTile.switchTile(
-        initialValue: cubit.checkForUpdateOnStart,
-        onToggle: (value) => cubit.checkForUpdateOnStart = value,
-        title: _settingsText(
-          "Check For Updates when Intiface Central Launches",
-        ),
-      ),
-      SettingsTile.switchTile(
-        initialValue: cubit.crashReporting,
-        onToggle: cubit.canUseCrashReporting
-            ? ((value) => cubit.crashReporting = value)
-            : null,
-        title: _settingsText("Crash Reporting"),
-      ),
-      SettingsTile.navigation(
-        title: _settingsText("Send Logs to Developers"),
-        onPressed: (context) =>
-            BlocProvider.of<NavigationCubit>(context).goSendLogs(),
-      ),
-    ];
-
-    if (isDesktop()) {
-      appSettingsTiles.insert(
-        2,
+      if (isDesktop()) ...[
         SettingsTile.switchTile(
           initialValue: cubit.restoreWindowLocation,
           onToggle: (value) => cubit.restoreWindowLocation = value,
           title: _settingsText("Restore Window Location on Start"),
         ),
-      );
-
-      appSettingsTiles.insert(
-        3,
+        SettingsTile.switchTile(
+          initialValue: cubit.startMinimized,
+          onToggle: (value) => cubit.startMinimized = value,
+          title: _settingsText("Start Minimized"),
+        ),
         SettingsTile.switchTile(
           initialValue: cubit.useDiscordRichPresence,
           onToggle: (value) => cubit.useDiscordRichPresence = value,
           title: _settingsText("Enable Discord Rich Presence"),
         ),
-      );
-    }
-
-    if (supportsTray()) {
-      const trayIconModeLabels = {
-        "none": "No Tray Icon",
-        "both": "Tray + Taskbar",
-        "tray_only": "Tray Only",
-      };
-
-      appSettingsTiles.insert(
-        isDesktop() ? 4 : 2,
+      ],
+      if (supportsTray())
         SettingsTile.navigation(
           title: _settingsText("System Tray Icon"),
           value: _settingsText(
@@ -145,8 +118,26 @@ class SettingsAppWidget extends AbstractSettingsSection {
             );
           },
         ),
-      );
-    }
+      SettingsTile.switchTile(
+        initialValue: cubit.checkForUpdateOnStart,
+        onToggle: (value) => cubit.checkForUpdateOnStart = value,
+        title: _settingsText(
+          "Check For Updates when Intiface Central Launches",
+        ),
+      ),
+      SettingsTile.switchTile(
+        initialValue: cubit.crashReporting,
+        onToggle: cubit.canUseCrashReporting
+            ? ((value) => cubit.crashReporting = value)
+            : null,
+        title: _settingsText("Crash Reporting"),
+      ),
+      SettingsTile.navigation(
+        title: _settingsText("Send Logs to Developers"),
+        onPressed: (context) =>
+            BlocProvider.of<NavigationCubit>(context).goSendLogs(),
+      ),
+    ];
 
     return SettingsSection(
       title: _settingsText("App Settings"),

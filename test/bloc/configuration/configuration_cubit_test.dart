@@ -48,22 +48,50 @@ void main() {
       expect(cubit.useSimulatedDevices, true);
       expect(cubit.restoreWindowLocation, true);
       expect(cubit.windowMaximized, false);
+      expect(cubit.startMinimized, false);
       cubit.close();
     });
 
-    test('windowMaximized persists across cubit instances and resets cleanly', () async {
-      final cubit = await IntifaceConfigurationCubit.create();
-      expect(cubit.windowMaximized, false);
-      cubit.windowMaximized = true;
-      expect(cubit.windowMaximized, true);
-      await cubit.close();
+    test(
+      'windowMaximized persists across cubit instances and resets cleanly',
+      () async {
+        final cubit = await IntifaceConfigurationCubit.create();
+        expect(cubit.windowMaximized, false);
+        cubit.windowMaximized = true;
+        expect(cubit.windowMaximized, true);
+        await cubit.close();
 
-      final reloaded = await IntifaceConfigurationCubit.create();
-      expect(reloaded.windowMaximized, true);
-      await reloaded.reset();
-      expect(reloaded.windowMaximized, false);
-      await reloaded.close();
-    });
+        final reloaded = await IntifaceConfigurationCubit.create();
+        expect(reloaded.windowMaximized, true);
+        await reloaded.reset();
+        expect(reloaded.windowMaximized, false);
+        await reloaded.close();
+      },
+    );
+
+    test(
+      'startMinimized persists across cubit instances, emits state, and resets cleanly',
+      () async {
+        final cubit = await IntifaceConfigurationCubit.create();
+        final states = <IntifaceConfigurationState>[];
+        final sub = cubit.stream.listen(states.add);
+
+        expect(cubit.startMinimized, false);
+        cubit.startMinimized = true;
+        await Future.delayed(const Duration(milliseconds: 10));
+
+        expect(cubit.startMinimized, true);
+        expect(states, contains(isA<StartMinimizedState>()));
+        await sub.cancel();
+        await cubit.close();
+
+        final reloaded = await IntifaceConfigurationCubit.create();
+        expect(reloaded.startMinimized, true);
+        await reloaded.reset();
+        expect(reloaded.startMinimized, false);
+        await reloaded.close();
+      },
+    );
 
     test('setter/getter roundtrip for useSimulatedDevices', () async {
       final cubit = await IntifaceConfigurationCubit.create();
@@ -93,18 +121,24 @@ void main() {
       cubit.close();
     });
 
-    test('create() does not write removed showNotifications preference', () async {
-      final cubit = await IntifaceConfigurationCubit.create();
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.containsKey('showNotifications'), false);
-      cubit.close();
-    });
+    test(
+      'create() does not write removed showNotifications preference',
+      () async {
+        final cubit = await IntifaceConfigurationCubit.create();
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.containsKey('showNotifications'), false);
+        cubit.close();
+      },
+    );
 
-    test('create() succeeds when legacy showNotifications key exists in prefs', () async {
-      SharedPreferences.setMockInitialValues({'showNotifications': true});
-      final cubit = await IntifaceConfigurationCubit.create();
-      expect(cubit.serverName, 'Intiface Server');
-      cubit.close();
-    });
+    test(
+      'create() succeeds when legacy showNotifications key exists in prefs',
+      () async {
+        SharedPreferences.setMockInitialValues({'showNotifications': true});
+        final cubit = await IntifaceConfigurationCubit.create();
+        expect(cubit.serverName, 'Intiface Server');
+        cubit.close();
+      },
+    );
   });
 }

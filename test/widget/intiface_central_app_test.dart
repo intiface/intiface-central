@@ -3,8 +3,17 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intiface_central/intiface_central_app.dart';
+import 'package:intiface_central/util/intiface_util.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:window_manager/window_manager.dart';
 
+import '../helpers/fake_blocs.dart';
 import '../helpers/mocks.dart';
+
+class _MockWindow extends Mock implements Window {
+  @override
+  String get title => '';
+}
 
 void main() {
   group('IntifaceCentralApp initialization error handling', () {
@@ -35,7 +44,10 @@ void main() {
 
       expect(attempts, 1);
       expect(find.byType(Image), findsNothing);
-      expect(find.text('Failed to initialize Intiface Central'), findsOneWidget);
+      expect(
+        find.text('Failed to initialize Intiface Central'),
+        findsOneWidget,
+      );
       expect(
         find.textContaining('Rust library failed to load'),
         findsOneWidget,
@@ -83,5 +95,140 @@ void main() {
       expect(attempts, 2);
       expect(find.textContaining('Init failure #2'), findsOneWidget);
     });
+  });
+
+  group('isWindowPositionInDisplayBounds', () {
+    const primaryWorkArea = Rect.fromLTWH(0, 0, 1920, 1040);
+    const primarySize = Size(1920, 1080);
+
+    test('treats (0, 0) on primary display as in bounds', () {
+      expect(
+        isWindowPositionInDisplayBounds(
+          Offset.zero,
+          primaryWorkArea,
+          primarySize,
+        ),
+        isTrue,
+      );
+    });
+
+    test('treats secondary monitor exact top-left origin as in bounds', () {
+      const secondaryWorkArea = Rect.fromLTWH(1920, 0, 2560, 1400);
+      const secondarySize = Size(2560, 1440);
+
+      expect(
+        isWindowPositionInDisplayBounds(
+          const Offset(1920, 0),
+          primaryWorkArea,
+          primarySize,
+        ),
+        isFalse,
+      );
+      expect(
+        isWindowPositionInDisplayBounds(
+          const Offset(1920, 0),
+          secondaryWorkArea,
+          secondarySize,
+        ),
+        isTrue,
+      );
+    });
+
+    test('handles negative-origin display and out-of-bounds edges', () {
+      const leftWorkArea = Rect.fromLTWH(-1920, 0, 1920, 1080);
+      const leftSize = Size(1920, 1080);
+
+      expect(
+        isWindowPositionInDisplayBounds(
+          const Offset(-1920, 0),
+          leftWorkArea,
+          leftSize,
+        ),
+        isTrue,
+      );
+      expect(
+        isWindowPositionInDisplayBounds(
+          const Offset(-1, -1),
+          primaryWorkArea,
+          primarySize,
+        ),
+        isFalse,
+      );
+      expect(
+        isWindowPositionInDisplayBounds(
+          const Offset(0, 1080),
+          primaryWorkArea,
+          primarySize,
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('showWindowWithRestoredState startMinimized', () {
+    test(
+      'hides window instead of showing when startMinimized and tray enabled',
+      () {
+        final guiSettingsCubit = MockGuiSettingsCubit();
+        final configCubit = MockIntifaceConfigurationCubit();
+        final mockWindow = _MockWindow();
+        stubConfigurationCubit(
+          configCubit,
+          trayIconMode: 'both',
+          restoreWindowLocation: true,
+          windowMaximized: true,
+        );
+        when(() => configCubit.startMinimized).thenReturn(true);
+
+        final app = IntifaceCentralApp.forTest(
+          guiSettingsCubit: guiSettingsCubit,
+          configCubit: configCubit,
+          window: mockWindow,
+        );
+
+        app.showWindowWithRestoredState(configCubit);
+
+        if (supportsTray()) {
+          verify(() => mockWindow.hide()).called(1);
+          verifyNever(() => mockWindow.minimize());
+        } else {
+          verify(() => mockWindow.minimize()).called(1);
+          verifyNever(() => mockWindow.hide());
+        }
+        verifyNever(() => mockWindow.show());
+        verifyNever(() => mockWindow.maximize());
+        verifyNever(() => mockWindow.focus());
+      },
+    );
+
+    test(
+      'minimizes window without showing when startMinimized and tray disabled',
+      () {
+        final guiSettingsCubit = MockGuiSettingsCubit();
+        final configCubit = MockIntifaceConfigurationCubit();
+        final mockWindow = _MockWindow();
+        stubConfigurationCubit(
+          configCubit,
+          trayIconMode: 'none',
+          restoreWindowLocation: true,
+          windowMaximized: true,
+        );
+        when(() => configCubit.startMinimized).thenReturn(true);
+
+        final app = IntifaceCentralApp.forTest(
+          guiSettingsCubit: guiSettingsCubit,
+          configCubit: configCubit,
+          window: mockWindow,
+        );
+
+        app.showWindowWithRestoredState(configCubit);
+
+        verify(() => mockWindow.minimize()).called(1);
+        verifyNever(() => mockWindow.hide());
+        verifyNever(() => mockWindow.show());
+        verifyNever(() => mockWindow.maximize());
+        verifyNever(() => mockWindow.focus());
+      },
+    );
   });
 }
