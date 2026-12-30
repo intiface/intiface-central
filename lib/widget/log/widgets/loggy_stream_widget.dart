@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_loggy/flutter_loggy.dart';
 import 'package:intiface_central/util/logging.dart';
 import 'package:loggy/loggy.dart';

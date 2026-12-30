@@ -32,6 +32,7 @@ dependencies:
   json_annotation: ^4.9.0
   loggy: ^2.0.3
   markdown: ^7.3.0
+  material_ui: ^1.14.0
   network_info_plus: ^8.2.1
   path_provider: ^2.1.5
   path: ^1.9.1
