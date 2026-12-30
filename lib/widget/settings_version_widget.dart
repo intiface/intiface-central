@@ -7,6 +7,7 @@ import 'package:intiface_central/util/intiface_util.dart';
 import 'package:intiface_central/bloc/update/update_bloc.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
+import 'package:intiface_central/widget/settings_section_card.dart';
 
 class SettingsVersionWidget extends StatelessWidget {
   final IntifaceConfigurationCubit cubit;
@@ -128,47 +129,38 @@ class SettingsVersionWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Versions and Updates",
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            _buildVersionRow("App Version", cubit.currentAppVersion, context),
-            _buildVersionRow(
-              "Device Config Version",
-              cubit.currentDeviceConfigVersion,
-              context,
-            ),
-            ..._buildUpdateLinks(context),
-            const Divider(),
-            Center(
-              child: OutlinedButton(
-                onPressed: !engineIsRunning
-                    ? () =>
-                          BlocProvider.of<UpdateBloc>(context).add(RunUpdate())
-                    : null,
-                child: isDesktop()
-                    ? const Text("Check For App and Config Updates")
-                    : const Text("Check for Config Updates"),
+    return SettingsSectionCard(
+      title: 'Versions and Updates',
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildVersionRow("App Version", cubit.currentAppVersion, context),
+              _buildVersionRow(
+                "Device Config Version",
+                cubit.currentDeviceConfigVersion,
+                context,
               ),
-            ),
-          ],
+              ..._buildUpdateLinks(context),
+              const Divider(),
+              Center(
+                child: OutlinedButton(
+                  onPressed: !engineIsRunning
+                      ? () => BlocProvider.of<UpdateBloc>(
+                          context,
+                        ).add(RunUpdate())
+                      : null,
+                  child: isDesktop()
+                      ? const Text("Check For App and Config Updates")
+                      : const Text("Check for Config Updates"),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

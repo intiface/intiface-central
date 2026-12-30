@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intiface_central/bloc/configuration/intiface_configuration_cubit.dart';
 import 'package:intiface_central/bloc/engine/engine_control_bloc.dart';
+import 'package:intiface_central/widget/responsive_navigation_trailing.dart';
 import 'package:intiface_central/widget/settings_section_card.dart';
 
 class RestApiConfigWidget extends StatefulWidget {
@@ -61,21 +62,9 @@ class _RestApiConfigWidgetState extends State<RestApiConfigWidget> {
                       ListTile(
                         enabled: !engineIsRunning,
                         title: const Text("Rest API Port"),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              cubit.restLocalPort.toString(),
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
-                                  ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(Icons.chevron_right),
-                          ],
+                        trailing: ResponsiveNavigationTrailing(
+                          value: cubit.restLocalPort.toString(),
+                          showWhenEmpty: true,
                         ),
                         onTap: !engineIsRunning
                             ? () {

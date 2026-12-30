@@ -9,6 +9,7 @@ import 'package:intiface_central/bloc/engine/engine_control_bloc.dart';
 import 'package:intiface_central/bloc/util/gui_settings_cubit.dart';
 import 'package:intiface_central/util/docs_screenshot_keys.dart';
 import 'package:intiface_central/util/intiface_util.dart';
+import 'package:intiface_central/widget/responsive_navigation_trailing.dart';
 import 'package:intiface_central/widget/settings_section_card.dart';
 
 class EngineConfigWidget extends StatefulWidget {
@@ -21,29 +22,6 @@ class EngineConfigWidget extends StatefulWidget {
 class _EngineConfigWidgetState extends State<EngineConfigWidget> {
   late TextEditingController _serverNameController;
   late TextEditingController _websocketPortController;
-
-  Widget _navigationTrailing(BuildContext context, String value) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (value.isNotEmpty) ...[
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 200),
-            child: Text(
-              value,
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(width: 4),
-        ],
-        const Icon(Icons.chevron_right),
-      ],
-    );
-  }
 
   Future<void> _showDeprecationDialog(
     BuildContext context,
@@ -133,7 +111,7 @@ class _EngineConfigWidgetState extends State<EngineConfigWidget> {
           ListTile(
             enabled: !engineIsRunning,
             title: const Text("Server Name"),
-            trailing: _navigationTrailing(context, cubit.serverName),
+            trailing: ResponsiveNavigationTrailing(value: cubit.serverName),
             onTap: !engineIsRunning
                 ? () {
                     _serverNameController.text = cubit.serverName;
@@ -172,9 +150,8 @@ class _EngineConfigWidgetState extends State<EngineConfigWidget> {
           ListTile(
             enabled: !engineIsRunning,
             title: const Text("Server Port"),
-            trailing: _navigationTrailing(
-              context,
-              cubit.websocketServerPort.toString(),
+            trailing: ResponsiveNavigationTrailing(
+              value: cubit.websocketServerPort.toString(),
             ),
             onTap: !engineIsRunning
                 ? () {
@@ -342,7 +319,7 @@ class _EngineConfigWidgetState extends State<EngineConfigWidget> {
         ListTile(
           enabled: !engineIsRunning,
           title: const Text("mDNS Identifier Suffix (Optional)"),
-          trailing: _navigationTrailing(context, cubit.mdnsSuffix),
+          trailing: ResponsiveNavigationTrailing(value: cubit.mdnsSuffix),
           onTap: !engineIsRunning
               ? () {
                   showDialog(

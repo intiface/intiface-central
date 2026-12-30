@@ -3,33 +3,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intiface_central/bloc/configuration/intiface_configuration_cubit.dart';
 import 'package:intiface_central/bloc/util/navigation_cubit.dart';
 import 'package:intiface_central/util/intiface_util.dart';
+import 'package:intiface_central/widget/responsive_navigation_trailing.dart';
 import 'package:intiface_central/widget/settings_section_card.dart';
 
 class SettingsAppWidget extends StatelessWidget {
   final IntifaceConfigurationCubit cubit;
 
   const SettingsAppWidget({super.key, required this.cubit});
-
-  Widget _navigationTrailing(BuildContext context, String value) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 200),
-          child: Text(
-            value,
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        const SizedBox(width: 4),
-        const Icon(Icons.chevron_right),
-      ],
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,9 +26,8 @@ class SettingsAppWidget extends StatelessWidget {
     var appSettingsTiles = <Widget>[
       ListTile(
         title: const Text("Theme"),
-        trailing: _navigationTrailing(
-          context,
-          themeModeLabels[cubit.themeModeSetting] ?? "System",
+        trailing: ResponsiveNavigationTrailing(
+          value: themeModeLabels[cubit.themeModeSetting] ?? "System",
         ),
         onTap: () {
           showDialog<String>(
@@ -106,9 +85,8 @@ class SettingsAppWidget extends StatelessWidget {
       if (supportsTray())
         ListTile(
           title: const Text("System Tray Icon"),
-          trailing: _navigationTrailing(
-            context,
-            trayIconModeLabels[cubit.trayIconMode] ?? "Tray + Taskbar",
+          trailing: ResponsiveNavigationTrailing(
+            value: trayIconModeLabels[cubit.trayIconMode] ?? "Tray + Taskbar",
           ),
           onTap: () {
             showDialog<String>(

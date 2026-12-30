@@ -29,9 +29,24 @@ class SettingsSectionCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (title != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(title!, style: textTheme.titleMedium),
+            Semantics(
+              header: true,
+              child: Container(
+                width: double.infinity,
+                color: colorScheme.primaryContainer,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Text(
+                  title!,
+                  style: textTheme.titleMedium?.copyWith(
+                    color: colorScheme.onPrimaryContainer,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
             ),
           for (var i = 0; i < children.length; i++) ...[
             if (i > 0) const Divider(height: 1),

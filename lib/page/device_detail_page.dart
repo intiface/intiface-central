@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intiface_central/widget/feature_range_slider.dart';
+import 'package:intiface_central/widget/responsive_navigation_trailing.dart';
 import 'package:intiface_central/widget/settings_section_card.dart';
 import 'package:intiface_central/bloc/device/device_cubit.dart';
 import 'package:intiface_central/bloc/device/device_input_cubit.dart';
@@ -311,29 +312,6 @@ class _DeviceConfigSection extends StatelessWidget {
     required this.engineRunning,
   });
 
-  Widget _navigationTrailing(BuildContext context, String value) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (value.isNotEmpty) ...[
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 200),
-            child: Text(
-              value,
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(width: 4),
-        ],
-        const Icon(Icons.chevron_right),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -346,7 +324,9 @@ class _DeviceConfigSection extends StatelessWidget {
           ListTile(
             enabled: !engineRunning,
             title: const Text('Display Name'),
-            trailing: _navigationTrailing(context, config.displayName ?? ''),
+            trailing: ResponsiveNavigationTrailing(
+              value: config.displayName ?? '',
+            ),
             onTap: !engineRunning
                 ? () => _showDisplayNameDialog(context)
                 : null,
@@ -354,9 +334,8 @@ class _DeviceConfigSection extends StatelessWidget {
           ListTile(
             enabled: !engineRunning,
             title: const Text('Message Gap (ms)'),
-            trailing: _navigationTrailing(
-              context,
-              config.messageGapMs?.toString() ?? 'Default',
+            trailing: ResponsiveNavigationTrailing(
+              value: config.messageGapMs?.toString() ?? 'Default',
             ),
             onTap: !engineRunning ? () => _showMessageGapDialog(context) : null,
           ),

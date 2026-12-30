@@ -175,6 +175,20 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
+        final heading = find.text('Versions and Updates');
+        final style = tester.widget<Text>(heading).style!;
+        expect(style.fontWeight, FontWeight.bold);
+        expect(style.color, theme.colorScheme.onPrimaryContainer);
+        expect(
+          find.ancestor(
+            of: heading,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics && widget.properties.header == true,
+            ),
+          ),
+          findsOneWidget,
+        );
         final cards = tester.widgetList<Card>(
           find.descendant(
             of: find.byType(SettingsSectionCard),
