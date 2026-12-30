@@ -98,7 +98,9 @@ class IntifaceCentralApp extends StatelessWidget {
     super.key,
     required this.guiSettingsCubit,
     Future<Widget> Function()? appBuilder,
+    Window? window,
   }) : _appBuilder = appBuilder {
+    _window = window;
     _buildAppFuture = null;
   }
 
@@ -115,6 +117,7 @@ class IntifaceCentralApp extends StatelessWidget {
   TrayIcon? _trayIcon;
   Menu? _trayMenu;
   ListenerId? _trayListenerId;
+  bool _trayReady = false;
 
   // Cache the buildApp() future to prevent multiple concurrent initializations.
   // This fixes a race condition where FutureBuilder would call buildApp() on every
@@ -204,7 +207,7 @@ class IntifaceCentralApp extends StatelessWidget {
       return;
     }
     if (configCubit.startMinimized) {
-      if (supportsTray() && configCubit.trayIconMode != "none") {
+      if (_trayReady) {
         logInfo("Starting minimized to system tray");
         window.hide();
       } else {
@@ -222,6 +225,7 @@ class IntifaceCentralApp extends StatelessWidget {
   }
 
   void _destroyTray() {
+    _trayReady = false;
     if (_trayIcon != null) {
       if (_trayListenerId != null) {
         _trayIcon!.removeListener(_trayListenerId!);
@@ -245,6 +249,7 @@ class IntifaceCentralApp extends StatelessWidget {
 
     final trayIcon = _trayIcon ??= TrayIcon.create();
     if (trayIcon == null) {
+      _trayReady = false;
       logWarning("Failed to create system tray icon");
       return;
     }
@@ -268,6 +273,7 @@ class IntifaceCentralApp extends StatelessWidget {
       }
     });
     trayIcon.setVisible(true);
+    _trayReady = true;
 
     // In tray_only mode, intercept window close to hide instead
     _preventClose = configCubit.trayIconMode == "tray_only";
@@ -467,7 +473,6 @@ class IntifaceCentralApp extends StatelessWidget {
           configCubit.useCompactDisplay,
           guiSettingsCubit,
         );
-        showWindowWithRestoredState(configCubit);
       }
 
       configCubit.stream.listen((event) {
@@ -822,7 +827,7 @@ class IntifaceCentralApp extends StatelessWidget {
       }
     }
 
-    return MultiBlocProvider(
+    final app = MultiBlocProvider(
       providers: [
         BlocProvider(create: (context) => engineControlBloc),
         BlocProvider(create: (context) => deviceControlBloc),
@@ -840,6 +845,13 @@ class IntifaceCentralApp extends StatelessWidget {
       ],
       child: const IntifaceCentralView(),
     );
+    showWindowWithRestoredState(configCubit);
+    return app;
+  }
+
+  @visibleForTesting
+  void setTrayReadyForTesting(bool ready) {
+    _trayReady = ready;
   }
 
   // This widget is the root of your application.
@@ -864,6 +876,7 @@ class IntifaceCentralApp extends StatelessWidget {
                   return snapshot.data!;
                 }
                 if (snapshot.hasError) {
+                  _window?.show();
                   final resetCubit = BlocProvider.of<AppResetCubit>(context);
                   return MaterialApp(
                     title: 'Intiface Central',

@@ -21,12 +21,14 @@ void main() {
       tester,
     ) async {
       final guiSettingsCubit = MockGuiSettingsCubit();
+      final mockWindow = _MockWindow();
       var attempts = 0;
       late Completer<Widget> retryCompleter;
 
       await tester.pumpWidget(
         IntifaceCentralApp.forTesting(
           guiSettingsCubit: guiSettingsCubit,
+          window: mockWindow,
           appBuilder: () {
             attempts++;
             if (attempts == 1) {
@@ -53,6 +55,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Reload'), findsOneWidget);
+      verify(() => mockWindow.show()).called(1);
 
       await tester.tap(find.text('Reload'));
       await tester.pump();
@@ -186,6 +189,7 @@ void main() {
           window: mockWindow,
         );
 
+        app.setTrayReadyForTesting(supportsTray());
         app.showWindowWithRestoredState(configCubit);
 
         if (supportsTray()) {
@@ -220,6 +224,7 @@ void main() {
           configCubit: configCubit,
           window: mockWindow,
         );
+        app.setTrayReadyForTesting(false);
 
         app.showWindowWithRestoredState(configCubit);
 
