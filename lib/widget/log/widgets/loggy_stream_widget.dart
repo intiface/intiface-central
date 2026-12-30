@@ -1,7 +1,23 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_loggy/flutter_loggy.dart';
 import 'package:intiface_central/util/logging.dart';
 import 'package:loggy/loggy.dart';
+
+String formatLogRecord(LogRecord record) {
+  final elapsed = record.object is RecordMetadata
+      ? (record.object as RecordMetadata).elapsed.toStringAsFixed(3)
+      : '0.000';
+  return '$elapsed [${record.level.name}] ${record.message}';
+}
+
+String formatLogRecords(Iterable<LogRecord> records) {
+  return records
+      .toList(growable: false)
+      .reversed
+      .map(formatLogRecord)
+      .join('\n');
+}
 
 class WrongPrinterException implements Exception {
   WrongPrinterException();
@@ -70,73 +86,103 @@ class LoggyStreamWidget extends StatelessWidget {
   }
 }
 
-class _LoggyItemWidget extends StatelessWidget {
+class _RowSelectionContainerDelegate extends StaticSelectionContainerDelegate {
+  @override
+  SelectedContent? getSelectedContent() {
+    final selections = <SelectedContent>[
+      for (final Selectable selectable in selectables)
+        if (selectable.getSelectedContent() case final SelectedContent data)
+          if (data.plainText.isNotEmpty) data,
+    ];
+    if (selections.isEmpty) {
+      return null;
+    }
+    return SelectedContent(
+      plainText: '${selections.map((s) => s.plainText).join(' ')}\n',
+    );
+  }
+}
+
+class _LoggyItemWidget extends StatefulWidget {
   const _LoggyItemWidget(this.record);
 
   final LogRecord record;
 
   @override
+  State<_LoggyItemWidget> createState() => _LoggyItemWidgetState();
+}
+
+class _LoggyItemWidgetState extends State<_LoggyItemWidget> {
+  final _rowSelectionDelegate = _RowSelectionContainerDelegate();
+
+  @override
+  void dispose() {
+    _rowSelectionDelegate.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final Color logColor = _getLogColor();
     final Color dividerColor = ThemeData.dark().dividerColor;
-    return Container(
-      color: Colors.transparent,
-      //padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 2.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(color: logColor),
+    final String elapsed = widget.record.object is RecordMetadata
+        ? (widget.record.object! as RecordMetadata).elapsed.toStringAsFixed(3)
+        : '0.000';
+    return SelectionContainer(
+      delegate: _rowSelectionDelegate,
+      child: Container(
+        color: Colors.transparent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: logColor),
+                    ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                child: FittedBox(
-                  alignment: Alignment.topLeft,
-                  child: Text(
-                    (record.object! as RecordMetadata).elapsed.toStringAsFixed(
-                      3,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  child: FittedBox(
+                    alignment: Alignment.topLeft,
+                    child: Text(
+                      elapsed,
+                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                        color: logColor,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.0,
+                      ),
                     ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    widget.record.message,
                     style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                      color: logColor,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: _getTextWeight(),
                       fontSize: 12.0,
                     ),
-                    //),
                   ),
                 ),
-              ),
-              Expanded(
-                child: Text(
-                  record.message,
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                    fontWeight: _getTextWeight(),
-                    fontSize: 12.0,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          //const SizedBox(height: 12.0),
-          //LoggyItemStackWidget(record),
-          Divider(color: dividerColor),
-        ],
+              ],
+            ),
+            Divider(color: dividerColor),
+          ],
+        ),
       ),
     );
   }
 
   FontWeight _getTextWeight() {
-    switch (record.level) {
+    switch (widget.record.level) {
       case LogLevel.error:
         return FontWeight.w700;
       case LogLevel.debug:
@@ -151,7 +197,7 @@ class _LoggyItemWidget extends StatelessWidget {
   }
 
   Color _getLogColor() {
-    switch (record.level) {
+    switch (widget.record.level) {
       case LogLevel.error:
         return Colors.redAccent;
       case LogLevel.debug:
