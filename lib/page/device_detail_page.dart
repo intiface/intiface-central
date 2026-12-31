@@ -17,7 +17,6 @@ import 'package:intiface_central/widget/detail_header_widget.dart';
 import 'package:intiface_central/widget/expandable_card_widget.dart';
 import 'package:intiface_central/widget/observation_chart_widget.dart';
 import 'package:loggy/loggy.dart';
-import 'package:percent_indicator/linear_percent_indicator.dart';
 
 typedef _EditDevice =
     Future<void> Function(
@@ -616,38 +615,67 @@ class DeviceControlsSection extends StatelessWidget {
 
     for (var input in deviceCubit.inputs) {
       if (input is InputReadBloc) {
-        controls.addAll([
-          ListTile(
-            title: Text(input.inputType.name),
-            subtitle: Text(
-              'Description: ${input.descriptor} - '
-              'Sensor Range: ${input.sensorRange}',
-            ),
+        final isBattery = input.inputType.name == InputType.battery.name;
+        controls.add(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ListTile(
+                leading: Icon(isBattery ? Icons.battery_std : Icons.sensors),
+                title: Text(input.inputType.name),
+                subtitle: Text(
+                  'Description: ${input.descriptor} - '
+                  'Sensor Range: ${input.sensorRange}',
+                ),
+                trailing: OutlinedButton.icon(
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Read Sensor'),
+                  onPressed: () => input.add(DeviceInputReadEvent()),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: BlocBuilder<DeviceInputBloc, DeviceInputState>(
+                  bloc: input,
+                  buildWhen: (previous, current) =>
+                      current is DeviceInputStateUpdate,
+                  builder: (context, state) {
+                    if (isBattery) {
+                      final percent = (input.currentData / 100.0).clamp(
+                        0.0,
+                        1.0,
+                      );
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: LinearProgressIndicator(
+                                value: percent,
+                                minHeight: 14,
+                                backgroundColor:
+                                    colorScheme.surfaceContainerHighest,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            '${(percent * 100).round()}%',
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                        ],
+                      );
+                    }
+                    return Text(
+                      'Value: ${input.currentData}',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-          BlocBuilder<DeviceInputBloc, DeviceInputState>(
-            bloc: input,
-            buildWhen: (previous, current) => current is DeviceInputStateUpdate,
-            builder: (context, state) {
-              if (input.inputType.name == InputType.battery.name) {
-                double percentage = input.currentData / 100.0;
-                return LinearPercentIndicator(
-                  percent: percentage,
-                  animation: true,
-                  lineHeight: 20.0,
-                  animationDuration: 1000,
-                  backgroundColor: Colors.grey,
-                  progressColor: Colors.blue,
-                  center: Text('${(percentage * 100).toInt()}%'),
-                );
-              }
-              return Text('${input.currentData}');
-            },
-          ),
-          TextButton(
-            child: const Text('Read Sensor'),
-            onPressed: () => input.add(DeviceInputReadEvent()),
-          ),
-        ]);
+        );
       }
     }
 

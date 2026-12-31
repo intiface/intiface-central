@@ -1,6 +1,7 @@
 import 'package:buttplug/buttplug.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intiface_central/bloc/device/device_cubit.dart';
+import 'package:intiface_central/bloc/device/device_input_cubit.dart';
 import 'package:intiface_central/bloc/device/device_manager_bloc.dart';
 import 'package:intiface_central/bloc/device/device_output_cubit.dart';
 import 'package:intiface_central/bloc/engine/engine_control_bloc.dart';
@@ -41,6 +42,7 @@ MockButtplugClientDeviceFeature _makeFeature({
 MockDeviceCubit _makeOnlineDeviceCubit({
   int index = 0,
   List<DeviceOutputCubit> outputs = const [],
+  List<DeviceInputBloc> inputs = const [],
 }) {
   final clientDevice = MockButtplugClientDevice();
   when(() => clientDevice.index).thenReturn(index);
@@ -49,7 +51,7 @@ MockDeviceCubit _makeOnlineDeviceCubit({
   when(() => deviceCubit.state).thenReturn(DeviceStateOnline());
   when(() => deviceCubit.device).thenReturn(clientDevice);
   when(() => deviceCubit.outputs).thenReturn(outputs);
-  when(() => deviceCubit.inputs).thenReturn([]);
+  when(() => deviceCubit.inputs).thenReturn(inputs);
   when(() => deviceCubit.observations).thenReturn({});
   return deviceCubit;
 }
@@ -317,6 +319,93 @@ void main() {
         expect(find.text('Device disconnected'), findsNothing);
         expect(find.byType(DeviceControlsSection), findsOneWidget);
         expect(find.byType(Slider), findsOneWidget);
+      },
+    );
+  });
+
+  group('DeviceControlsSection sensors', () {
+    testWidgets(
+      'renders battery bar and updates when Read Sensor is pressed',
+      (tester) async {
+        final feature = MockButtplugClientDeviceFeature();
+        final reading = InputDataType()..value = 75;
+        when(
+          () => feature.readInput(InputType.battery),
+        ).thenAnswer((_) async => {InputType.battery: reading});
+
+        final input = InputReadBloc(
+          feature,
+          'Battery Level',
+          const [
+            [0, 100],
+          ],
+          InputType.battery,
+        );
+        addTearDown(input.close);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: DeviceControlsSection(
+                deviceCubit: _makeOnlineDeviceCubit(inputs: [input]),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byIcon(Icons.battery_std), findsOneWidget);
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        expect(find.text('0%'), findsOneWidget);
+        expect(find.text('Read Sensor'), findsOneWidget);
+
+        await tester.tap(find.text('Read Sensor'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('75%'), findsOneWidget);
+        final bar = tester.widget<LinearProgressIndicator>(
+          find.byType(LinearProgressIndicator),
+        );
+        expect(bar.value, 0.75);
+      },
+    );
+
+    testWidgets(
+      'renders non-battery sensor readout and updates on Read Sensor',
+      (tester) async {
+        final feature = MockButtplugClientDeviceFeature();
+        final reading = InputDataType()..value = 42;
+        when(
+          () => feature.readInput(InputType.pressure),
+        ).thenAnswer((_) async => {InputType.pressure: reading});
+
+        final input = InputReadBloc(
+          feature,
+          'Pressure Sensor',
+          const [
+            [0, 100],
+          ],
+          InputType.pressure,
+        );
+        addTearDown(input.close);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: DeviceControlsSection(
+                deviceCubit: _makeOnlineDeviceCubit(inputs: [input]),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byIcon(Icons.sensors), findsOneWidget);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expect(find.text('Value: 0'), findsOneWidget);
+
+        await tester.tap(find.text('Read Sensor'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Value: 42'), findsOneWidget);
       },
     );
   });
