@@ -1355,14 +1355,20 @@ jobs:
         run: |
           set -euo pipefail
 
-          export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
-          export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
+          # Install into the writable layer; updating /opt/rustup in place
+          # fails on Docker OverlayFS with EXDEV (os error 18).
+          export RUSTUP_HOME="$HOME/.rustup"
+          export CARGO_HOME="$HOME/.cargo"
 
           if [ ! -x "$CARGO_HOME/bin/rustup" ]; then
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
               | sh -s -- -y --profile minimal
           fi
 
+          {
+            echo "RUSTUP_HOME=$RUSTUP_HOME"
+            echo "CARGO_HOME=$CARGO_HOME"
+          } >> "$GITHUB_ENV"
           echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
           export PATH="$CARGO_HOME/bin:$PATH"
 

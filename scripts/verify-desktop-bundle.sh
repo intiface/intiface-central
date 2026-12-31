@@ -67,7 +67,7 @@ case "$PLATFORM" in
     check_file "$BUNDLE/intiface_central" "linux executable"
     check_file "$BUNDLE/lib/libflutter_linux_gtk.so" "libflutter_linux_gtk.so"
     check_file "$BUNDLE/lib/librust_lib_intiface_central.so" "librust_lib_intiface_central.so"
-    check_file "$BUNDLE/data/app.so" "data/app.so"
+    check_file "$BUNDLE/lib/libapp.so" "lib/libapp.so"
     check_file "$BUNDLE/data/icudtl.dat" "data/icudtl.dat"
 
     MANIFEST="$BUNDLE/data/flutter_assets/NativeAssetsManifest.json"
