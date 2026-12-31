@@ -74,8 +74,16 @@ public static class NativeDllLoader {
 }
 "@
 
+# dartjni.dll links against jvm.dll (only used on Android/JVM hosts) and is
+# never loaded at runtime by the Windows desktop app.
+$skipLoad = @("dartjni.dll")
+
 $dlls = Get-ChildItem $bundleFullPath -Filter "*.dll" -File
 foreach ($dll in $dlls) {
+  if ($skipLoad -contains $dll.Name) {
+    Write-Host "skip: $($dll.Name) (requires JVM, unused on Windows desktop)"
+    continue
+  }
   $handle = [NativeDllLoader]::LoadLibraryExW(
     $dll.FullName,
     [IntPtr]::Zero,
