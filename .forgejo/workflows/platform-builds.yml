@@ -161,6 +161,12 @@ jobs:
             --dart-define "SENTRY_DSN=$SENTRY_DSN" \
             --dart-define "DISCORD_CLIENT_ID=$DISCORD_CLIENT_ID"
 
+      - name: Verify Linux bundle
+        run: |
+          set -euo pipefail
+          ARCH="$( [ "$(uname -m)" = "aarch64" ] && echo arm64 || echo x64 )"
+          ./scripts/verify-desktop-bundle.sh linux "build/linux/${ARCH}/release/bundle"
+
       - name: Upload Linux symbols to Sentry
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -359,6 +365,12 @@ jobs:
             --build-number "$BUILD_NUMBER" \
             --dart-define "SENTRY_DSN=$SENTRY_DSN" \
             --dart-define "DISCORD_CLIENT_ID=$DISCORD_CLIENT_ID"
+
+      - name: Verify Linux bundle
+        run: |
+          set -euo pipefail
+          ARCH="$( [ "$(uname -m)" = "aarch64" ] && echo arm64 || echo x64 )"
+          ./scripts/verify-desktop-bundle.sh linux "build/linux/${ARCH}/release/bundle"
 
       - name: Upload Linux symbols to Sentry
         env:
@@ -585,6 +597,9 @@ jobs:
             Get-Content windows_build.log -Tail 150
           }
           exit $code
+
+      - name: Verify Windows bundle
+        run: .\scripts\verify-windows-bundle.ps1
 
       - name: Sign Windows app bundle
         env:
@@ -980,6 +995,8 @@ jobs:
             find "$ARCHIVE_PATH" -maxdepth 5 -print >&2 || true
             exit 1
           fi
+
+          ./scripts/verify-desktop-bundle.sh macos "$APP_PATH"
 
           codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 
