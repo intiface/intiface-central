@@ -22,7 +22,7 @@ Panels:
 - About/Help
   - Static
 
-Blocs:
+Blocks:
 - Intiface Process
   - Backed by process or native library calls
   - States:
