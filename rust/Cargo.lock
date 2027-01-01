@@ -460,9 +460,9 @@ dependencies = [
 
 [[package]]
 name = "buttplug_client_in_process"
-version = "13.0.1"
+version = "13.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6e4ec0356a54b4b2b9931c0f4aa5c8dae727f4b3f1b2f130f73454873d2e020"
+checksum = "34dd5a4e5f9e743180a797399d3b92de4392af77085adc3da2dea012a89ca535"
 dependencies = [
  "buttplug_client",
  "buttplug_core",
@@ -517,9 +517,9 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server"
-version = "13.0.1"
+version = "13.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3e8868093b4fb3f46087c8547bc086426bb600a60845435384aa71bcade19cd0"
+checksum = "a90227f6f545668d76fb78999526a1aaad5335300687eb357f3e072996771867"
 dependencies = [
  "aes",
  "async-trait",
@@ -558,9 +558,9 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server_device_config"
-version = "13.0.1"
+version = "13.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f3496be2e8f6fb9d6812ad319d7ac6c7d0b67b714cef829329c6cef4f758cc0b"
+checksum = "60911aa5fa84eae4b3dd32baff839c30baa0a60d55019fabcde99437b4e42180"
 dependencies = [
  "buttplug_core",
  "dashmap 6.2.1",
@@ -583,9 +583,9 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server_hwmgr_btleplug"
-version = "13.0.1"
+version = "13.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f106111260657951f858d8eef1895dac67b8c9b01a064a1171faf64fa8a07fcc"
+checksum = "7e52f1149f1dfde23415dd45bd67f27a154f6ed75f9600284164c02e973b7dd2"
 dependencies = [
  "async-trait",
  "btleplug",
@@ -699,9 +699,9 @@ dependencies = [
 
 [[package]]
 name = "buttplug_server_hwmgr_websocket"
-version = "13.0.0"
+version = "13.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "57a5805c46c39c76cdf178c1c2ec8be18633ddb55b0be1f33eb3205155617093"
+checksum = "c9fd8c1a089bbd5da030db020a64ebfbe3e2448829d1e56c0d81731fa062e38a"
 dependencies = [
  "async-trait",
  "buttplug_core",
@@ -1950,9 +1950,9 @@ dependencies = [
 
 [[package]]
 name = "intiface-engine"
-version = "6.0.1"
+version = "6.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c059f3f341d4e57442e1b84122d1758f933342a885be6fffe52556c767214171"
+checksum = "3f099ce5e6c02cfb612bbca3c8a68e338ab8dc827a7763a3d9cb6412c890abbe"
 dependencies = [
  "anyhow",
  "argh",
