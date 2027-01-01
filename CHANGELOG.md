@@ -1,8 +1,8 @@
-# v3.3.0 - 2026/12/30 (All Platforms)
+# v3.3.0 - 2027/01/01 (All Platforms)
 
 ## Features
 
-- Update to Buttplug 13.0.1 / Intiface Engine 6.0.1 / Device Config 13.0.1 (`rust_lib_intiface_central` 2.2.0)
+- Update to Buttplug 13.0.2 / Intiface Engine 6.0.2 / Device Config 13.0.2 (`rust_lib_intiface_central` 2.2.0)
   - Updates btleplug to 0.13.7
   - Adds support for engine handshake timeout configuration
 - Add "Start Minimized" option for desktop platforms (#110)
